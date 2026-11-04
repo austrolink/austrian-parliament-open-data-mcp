@@ -1,0 +1,65 @@
+# Changelog
+
+All notable changes to this project are documented in this file. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [1.0.0] - 2026-11-04
+
+### Added
+
+- MCP server with read-only tools for the Austrian Parliament: website search, Open Data search, protocols, speeches,
+  person mentions, contributions, calls to order, word counts, speaker rankings, agendas, vote results, legislative
+  processes, people, and detail records.
+- Website search tool for records, consultations, statements, transcript passages, and press releases, with filters
+  for category, document type, and topic.
+- Tools for review procedures on ministerial drafts and for all statements on a record, with a Markdown table to show
+  in the chat.
+- Server instructions that ask the client to show result tables directly in the chat.
+- Federal Council support for word counts and speaker rankings (`rank_parliament_speakers`), and a composition tool for
+  the National Council, the Federal Council, and the Federal Assembly.
+- Federal Assembly (Bundesversammlung) sessions in protocol and agenda searches.
+- Search for written inquiries and their answers, with overdue inquiries, answer rates, and answer days per addressee.
+  The addressee filter finds the holder of a role on the date of each inquiry.
+- Vote analysis: plenary and committee decisions with party positions, party agreement, postponed motions, and
+  roll-call votes.
+- Overview of a week (sittings, committee meetings, events, review periods, new bills, press releases) and a committee
+  tool with meetings, decisions, press releases, and pending items.
+- Person profiles with biography, mandates, committees, speeches, activities, and declarations, and a search of the
+  declared positions and income categories of all members. Names that match more than one person prefer whole words.
+- Law status from the ministerial draft to the Federal Law Gazette, with the gazette entry from the RIS, durations,
+  and implemented EU law. The consultation search filters by topic and ministry code.
+- Citizens' initiatives and petitions with supports, trend, sponsor, and status; popular initiatives with entries and
+  turnout from the official text. The statement list shows the statements with the most supports.
+- Debate analysis with approximate speaking time, applause by club, interjections, and laughter; turns of the
+  presiding officer and procedural turns count separately; a speaker ranking by speaking time; special debates
+  (current hours, question times, urgent inquiries); and the earliest use of a term.
+- Investigative committees with subject, chair, sittings, persons questioned, reports, press releases, and a quote
+  search in the hearing protocols.
+- Expert information: publications of the Budget Office, the Research Service, and the legal monitoring, and the
+  reports of the Court of Audit with their status in Parliament.
+- History and records: presidents of both chambers since 1920, federal governments since 1918 and the holders of a
+  ministry, legislative periods, and sitting records with the time in session. The composition tool lists the area
+  spokespersons of the clubs.
+- Prompts (slash commands) for a week briefing, a law, a person dossier, a vote analysis, calls to order, and the
+  statements on a draft, with completion of person names. Resources for document types, the seven glossaries and
+  their terms, committees, and legislative periods. When a name matches more than one person, the server asks the
+  user with an MCP elicitation form, if the client supports forms.
+- The overview, the person profile, and the participation search return the available parts when one source fails,
+  and list the failures in `warnings`.
+- Speech and contribution searches load only the person's sittings when earlier searches used the request burst.
+- Word counts and person-mention searches use the website search to select the transcript passages that they read.
+  If the website search is not available, they read every passage.
+- Calls-to-order search with counts by club, recipient, and presiding officer, a Markdown table with one row for each
+  member and session (including the presiding officer and protocol links), and an optional wording check.
+- Comparison of speech search results with the official speech list of the person.
+- Memory and disk cache with lifetimes that depend on the age of the data and on plenary days.
+- Client-side rate limit for filter lists and record pages, user agent, MCP progress notifications, and cancellation
+  of open requests. Transcript documents and link checks are not rate-limited, because the website does not delay
+  them.
+- Reachability checks for transcript links in speech, contribution, and call-to-order results.
+
+[Unreleased]: https://github.com/austrolink/austrian-parliament-open-data-mcp/compare/v1.0.0...main
+[1.0.0]: https://github.com/austrolink/austrian-parliament-open-data-mcp/releases/tag/v1.0.0

@@ -1,0 +1,68 @@
+{
+  "name": "austrian-parliament-open-data-mcp",
+  "version": "1.0.0",
+  "description": "Unofficial MCP server for the Austrian Parliament: speeches, calls to order, protocols, votes, and other open data",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "austria",
+    "parliament",
+    "parlament",
+    "nationalrat",
+    "bundesrat",
+    "open-data"
+  ],
+  "homepage": "https://github.com/austrolink/austrian-parliament-open-data-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/austrolink/austrian-parliament-open-data-mcp/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/austrolink/austrian-parliament-open-data-mcp.git"
+  },
+  "license": "MIT",
+  "author": "austrolink",
+  "type": "module",
+  "bin": {
+    "austrian-parliament-open-data-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsx src/index.ts",
+    "test": "tsx --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
+    "lint": "eslint .",
+    "lint:md": "markdownlint-cli2 \"**/*.md\" \"#node_modules\" \"#dist\"",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run lint && npm run lint:md && npm run format:check && npm run typecheck && npm test",
+    "prepare": "npm run build"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.5",
+    "eslint": "^10.13.0",
+    "eslint-config-prettier": "^10.1.8",
+    "markdownlint-cli2": "^0.24.0",
+    "prettier": "^3.9.10",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.72.1"
+  },
+  "overrides": {
+    "katex": "^0.19.1"
+  }
+}
