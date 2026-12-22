@@ -200,7 +200,7 @@ function absoluteUrl(link: string): string | undefined {
 
 // Page controls that the website search indexes as text.
 const SNIPPET_BOILERPLATE =
-  /\s*Exportieren Exportmöglichkeiten(?: JSON Exportieren)?(?: Details zur Schnittstelle)?\s*/gu;
+  /\s*Exportieren Exportmöglichkeiten(?: JSON(?: Exportieren(?: Details(?: zur(?: Schnittstelle)?)?)?)?)?\s*/gu;
 
 /**
  * Plain snippet text without page controls and without a part that only

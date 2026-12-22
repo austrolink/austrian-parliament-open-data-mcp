@@ -2050,6 +2050,15 @@ test("website search hits use absolute links, Vienna dates, and plain snippets",
   );
   assert.equal(
     parseSiteSearchHit({
+      title: "Kosten (4294/J)",
+      link: "/gegenstand/XXVIII/J/4294",
+      description:
+        "...Kosten (4294/J) Exportieren Exportmöglichkeiten JSON Exportieren Details...Klima...",
+    })?.snippet,
+    "...Klima...",
+  );
+  assert.equal(
+    parseSiteSearchHit({
       title: "Klimagesetz",
       link: "/gegenstand/XXVIII/ME/137",
       description: "Klimagesetz Exportieren Exportmöglichkeiten",
