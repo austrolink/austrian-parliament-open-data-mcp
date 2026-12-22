@@ -38,6 +38,7 @@ All notable changes to this project are documented in this file. The format foll
   a continued speech.
 - Dates without a legislative period no longer limit consultations, the overview, Court of Audit reports, and
   committee meetings to the current period. The tools use the periods of the dates.
+- The answer rate of inquiries counts only inquiries that are due, not open inquiries before their deadline.
 
 ## [1.0.0] - 2026-11-04
 

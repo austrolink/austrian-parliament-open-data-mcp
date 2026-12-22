@@ -518,7 +518,8 @@ enthält. Namentliche Abstimmungen stammen aus Protokollpassagen, in denen sie e
 Eintrag zeigt, ob die Anfrage beantwortet wurde und durch welche Antwort oder bis wann die Antwort fällig ist.
 Ministerinnen und Minister müssen innerhalb von zwei Monaten antworten. Eine offene Anfrage nach Ablauf dieser
 Frist gilt daher als überfällig. Dringliche Anfragen werden in der Sitzung mündlich beantwortet und gelten nie als
-überfällig. Der Server ermittelt den Adressaten anhand der Liste aller Mitglieder der Bundesregierungen seit 1918
+überfällig. Die Beantwortungsquote zählt nur fällige Anfragen: beantwortete Anfragen geteilt durch beantwortete und
+überfällige Anfragen. Der Server ermittelt den Adressaten anhand der Liste aller Mitglieder der Bundesregierungen seit 1918
 (Filterliste 1717) und des Datums der Anfrage. Der Adressatenfilter wählt Funktionen aus, deren Bezeichnung die
 Suchbegriffe enthält, etwa „Inneres“ für die Innenministerin oder den Innenminister. Er findet Anfragen an die
 Person, die das Amt zum jeweiligen Anfragezeitpunkt innehatte, nicht andere Anfragen an dieselbe Person. Anfragen

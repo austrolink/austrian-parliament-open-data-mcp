@@ -487,7 +487,8 @@ Roll-call votes come from the protocol passages that mention them.
 `search_parliament_inquiries` reads the inquiry list of the Parliament (filter list 101) in one request. Each entry
 shows whether the inquiry was answered and by which answer, or until when the answer is due. Ministers must answer
 within two months, so an open inquiry after this date counts as overdue. Urgent inquiries (Dringliche Anfragen) are
-answered orally in the sitting and never count as overdue. The server finds the addressee with the list of all members
+answered orally in the sitting and never count as overdue. The answer rate counts only the inquiries that are due:
+answered inquiries divided by answered and overdue inquiries. The server finds the addressee with the list of all members
 of federal governments since 1918 (filter list 1717) and the date of the inquiry. The addressee filter selects the
 roles that contain the words, for example "Inneres" for the Minister of the Interior. It finds the inquiries to the
 holder of the role on the date of each inquiry, not the other inquiries to the same person. Inquiries of type JPR go to

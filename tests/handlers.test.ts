@@ -1705,7 +1705,7 @@ test("inquiry search counts overdue inquiries and answer days per addressee", as
         answered: 1,
         open: 2,
         overdue: 1,
-        answerRate: "33 %",
+        answerRate: "50 %",
         averageAnswerDays: 61,
       });
       assert.equal(presidency?.addressee, "Rosenkranz Walter, Dr.");

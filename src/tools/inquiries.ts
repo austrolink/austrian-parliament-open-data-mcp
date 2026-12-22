@@ -293,11 +293,15 @@ export function registerInquiriesTool(server: McpServer): void {
         overdue: count(({ overdue }) => overdue),
         urgent: count(({ inquiry }) => inquiry.status === "urgent"),
         deadlineNote:
-          "Ministers must answer written inquiries within two months. Urgent inquiries (Dringliche Anfragen) are answered orally in the sitting.",
+          "Ministers must answer written inquiries within two months. Urgent inquiries (Dringliche Anfragen) are answered orally in the sitting. The answer rate counts only inquiries that are due: answered / (answered + overdue).",
         byAddressee: [...byAddressee.values()]
           .map(({ answerDays, ...entry }) => ({
             ...entry,
-            answerRate: `${((100 * entry.answered) / Math.max(1, entry.inquiries)).toFixed(0)} %`,
+            ...(entry.answered + entry.overdue === 0
+              ? {}
+              : {
+                  answerRate: `${((100 * entry.answered) / (entry.answered + entry.overdue)).toFixed(0)} %`,
+                }),
             ...(answerDays.length === 0
               ? {}
               : {
