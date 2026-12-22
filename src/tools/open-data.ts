@@ -8,6 +8,14 @@ import {
 } from "../shared/constants.js";
 import { normalizeSearchText, textResult } from "../shared/values.js";
 
+interface DatasetConfig {
+  listId: number;
+  dimensions: string;
+  // The record types of the dataset, from its page in the Open Data catalog.
+  // Without them, list 101 returns the records of all types.
+  preset?: Record<string, string[]>;
+}
+
 const DATASET_FILTERS = {
   proceedings: {
     listId: 101,
@@ -16,62 +24,76 @@ const DATASET_FILTERS = {
   },
   applications: {
     listId: 101,
+    preset: { VHG: ["ANTR"] },
     dimensions:
       "THEMEN, NRBR, GP_CODE, DATUM_VON, VHG, DOKTYP, PAD_INTERN, INRNUM, SW, EUROVOC, FRAK_CODE",
   },
   committee_reports: {
     listId: 101,
+    preset: { VHG: ["AUB", "AUB-BR"] },
     dimensions: "THEMEN, NRBR, GP_CODE, DATUM_VON, VHG, INRNUM, SW, EUROVOC",
   },
   decisions: {
     listId: 101,
+    preset: { VHG: ["BNR"] },
     dimensions:
       "THEMEN, NRBR, GP_CODE, DATUM_VON, VHG, DOKTYP, INRNUM, SW, EUROVOC",
   },
   federal_council_applications: {
     listId: 101,
+    preset: { NRBR: ["NR"], VHG: ["GABR", "GABR13"] },
     dimensions: "THEMEN, NRBR, GP_CODE, DATUM_VON, VHG, INRNUM, SW, EUROVOC",
   },
   government_bills: {
     listId: 101,
+    preset: { NRBR: ["NR"], VHG: ["RV"] },
     dimensions: "THEMEN, NRBR, GP_CODE, DATUM_VON, VHG, INRNUM, SW, EUROVOC",
   },
   written_inquiries_national_council: {
     listId: 101,
+    preset: { NRBR: ["NR"], VHG: ["J_JPR_M"] },
     dimensions:
       "NRBR, THEMEN, GP_CODE, DATUM_VON, VHG, DOKTYP, PAD_INTERN, INRNUM, SW, EUROVOC, FRAK_CODE",
   },
   written_inquiries_federal_council: {
     listId: 101,
+    preset: { NRBR: ["BR"], VHG: ["J_JPR_M-BR"] },
     dimensions:
       "NRBR, THEMEN, GP_CODE, DATUM_VON, VHG, VHG2, PAD_INTERN, INRNUM, SW, EUROVOC, FRAK_CODE",
   },
   eu_main_committee_statements: {
     listId: 101,
+    preset: { VHG: ["EU"], VHG2: ["S"] },
     dimensions: "NRBR, GP_CODE, DATUM_VON, VHG, VHG2, INRNUM",
   },
   eu_subcommittee_notices: {
     listId: 101,
+    preset: { VHG: ["EU"], VHG2: ["MTEU"] },
     dimensions: "NRBR, GP_CODE, DATUM_VON, VHG, VHG2, INRNUM",
   },
   eu_main_committee_subcommittee_statements: {
     listId: 101,
+    preset: { VHG: ["EU"], VHG2: ["SEU"] },
     dimensions: "NRBR, GP_CODE, DATUM_VON, VHG, VHG2, INRNUM",
   },
   eu_federal_council_statements: {
     listId: 101,
+    preset: { VHG: ["EU"], VHG2: ["S-BR"] },
     dimensions: "NRBR, GP_CODE, DATUM_VON, VHG, VHG2, INRNUM",
   },
   eu_federal_council_notices: {
     listId: 101,
+    preset: { VHG: ["EU"], VHG2: ["MT-BR"] },
     dimensions: "NRBR, GP_CODE, DATUM_VON, VHG, VHG2, INRNUM",
   },
   citizen_initiatives: {
     listId: 101,
+    preset: { NRBR: ["NR"], VHG: ["BI"] },
     dimensions: "THEMEN, NRBR, GP_CODE, DATUM_VON, VHG, INRNUM, SW, EUROVOC",
   },
   petitions: {
     listId: 101,
+    preset: { VHG: ["PET"] },
     dimensions:
       "THEMEN, NRBR, GP_CODE, DATUM_VON, VHG, PAD_INTERN, INRNUM, SW, EUROVOC, FRAK_CODE",
   },
@@ -94,9 +116,30 @@ const DATASET_FILTERS = {
   },
   committees: { listId: 2008, dimensions: "GREMIUM, GP_CODE, AUS_ART, AKTIV" },
   committee_memberships: { listId: 250, dimensions: "PAD_INTERN" },
-} as const;
+} satisfies Record<string, DatasetConfig>;
 
 type OpenDataDataset = keyof typeof DATASET_FILTERS;
+
+/** The user filters, limited to the record types of the dataset. */
+export function datasetFilters(
+  dataset: string,
+  preset: Record<string, string[]> | undefined,
+  filters: Record<string, string[]>,
+): Record<string, string[]> {
+  const merged = { ...filters };
+  for (const [dimension, values] of Object.entries(preset ?? {})) {
+    const requested = filters[dimension] ?? [];
+    const allowed = requested.filter((value) => values.includes(value));
+    if (requested.length > 0 && allowed.length === 0) {
+      throw new Error(
+        `The ${dataset} dataset contains only ${dimension} ${values.join(", ")}. ` +
+          "Use the proceedings dataset for other record types.",
+      );
+    }
+    merged[dimension] = allowed.length > 0 ? allowed : [...values];
+  }
+  return merged;
+}
 
 export function registerOpenDataTool(server: McpServer): void {
   server.registerTool(
@@ -109,6 +152,7 @@ export function registerOpenDataTool(server: McpServer): void {
         "EUROVOC, FRAK_CODE; protocols NBVS, GP_CODE, DATUM; plenary_sessions NRBRBV, GP; people NAME, FUNKTION; " +
         "press_correspondence STW, SACHB, THEMEN, JAHR; events GREMIUM, TERMINART, ORT, THEMEN, DATERANGE, FORMAT; " +
         "committees GREMIUM, GP_CODE, AUS_ART, AKTIV. An unknown dimension returns the allowed list. " +
+        "Record datasets of list 101 always keep their record type. " +
         "`query` only filters the returned rows; use `filters` to reduce large results. " +
         "Date filters take [start, exclusive end]; one date means from that date on. " +
         "For people, use search_parliament_people, not `parliamentarians`.",
@@ -143,12 +187,12 @@ export function registerOpenDataTool(server: McpServer): void {
         destructiveHint: false,
       },
     },
-    async ({ dataset, query, filters, max_results }) => {
-      const datasetConfig = DATASET_FILTERS[dataset];
+    async ({ dataset, query, filters: requestedFilters, max_results }) => {
+      const datasetConfig: DatasetConfig = DATASET_FILTERS[dataset];
       const allowedDimensions = new Set(
         datasetConfig.dimensions.split(",").map((item) => item.trim()),
       );
-      const unknownDimensions = Object.keys(filters).filter(
+      const unknownDimensions = Object.keys(requestedFilters).filter(
         (dimension) => !allowedDimensions.has(dimension),
       );
       if (unknownDimensions.length > 0) {
@@ -158,13 +202,21 @@ export function registerOpenDataTool(server: McpServer): void {
         );
       }
 
-      if (dataset === "parliamentarians" && Object.keys(filters).length === 0) {
+      if (
+        dataset === "parliamentarians" &&
+        Object.keys(requestedFilters).length === 0
+      ) {
         throw new Error(
           "The parliamentarians dataset requires at least one documented filter. " +
             "For a person lookup, use search_parliament_people or the people dataset.",
         );
       }
 
+      const filters = datasetFilters(
+        dataset,
+        datasetConfig.preset,
+        requestedFilters,
+      );
       const result =
         dataset === "people" &&
         query !== undefined &&
@@ -199,6 +251,7 @@ export function registerOpenDataTool(server: McpServer): void {
         source:
           "https://www.parlament.gv.at/recherchieren/open-data/index.html",
         dataset,
+        ...(datasetConfig.preset === undefined ? {} : { filters }),
         sourceTotal: result.count,
         matched: matchedRows.length,
         returned: items.length,

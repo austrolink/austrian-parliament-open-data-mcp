@@ -212,7 +212,8 @@ dokumentierten Filter. Die numerischen API-Kennungen bleiben intern.
   Stellungnahmen, Beteiligungen der letzten 30 Tage, Einbringer und Behandlungsstatus. Oder listet Volksbegehren mit
   gültigen Eintragungen und Beteiligung. Sortiert nach Unterstützungen, Datum oder Trend.
 - `search_parliament_open_data`: Durchsucht eine benannte Kategorie der Parlamentsdaten. Der Server ordnet Kategorien
-  intern den offiziellen API-Filtern zu. Du musst Filter-IDs weder suchen noch angeben.
+  intern den offiziellen API-Filtern zu. Du musst Filter-IDs weder suchen noch angeben. Aktenkategorien wie
+  Regierungsvorlagen behalten immer den Gegenstandstyp ihrer Katalogseite; das Ergebnis zeigt die gesendeten Filter.
 - `search_parliament_protocols`: Durchsucht stenografische Protokolle des Nationalrats, Bundesrats oder der
   Bundesversammlung nach Zeitraum und optionaler Gesetzgebungsperiode.
 - `search_parliament_speeches`: Findet Plenarreden und andere namentlich erfasste Beiträge einer Person in einem

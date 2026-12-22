@@ -208,7 +208,8 @@ filters to the server. The numeric API identifiers remain internal.
   supports, statements, participations in the last 30 days, sponsor, and treatment status. Or list popular
   initiatives (Volksbegehren) with the valid entries and the turnout. Sort by supports, date, or trend.
 - `search_parliament_open_data`: Search a named Parliament Open Data category. The server maps categories to official
-  API filters internally. Users do not need to find or provide filter IDs.
+  API filters internally. Users do not need to find or provide filter IDs. Record categories, such as government
+  bills, always keep the record type of their catalog page; the result shows the filters that the server sent.
 - `search_parliament_protocols`: Search stenographic protocols of the National Council, the Federal Council, or the
   Federal Assembly (Bundesversammlung) by date range and optional legislative period.
 - `search_parliament_speeches`: Find a person's plenary speeches and other named contributions over a date range of

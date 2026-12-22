@@ -2728,6 +2728,38 @@ test("investigative committee search keeps quote hits of the committee's protoco
   );
 });
 
+test("record datasets keep their record type", async () => {
+  await withApi(
+    [
+      filterRoute(101, () => ({
+        count: 0,
+        header: [{ label: "Datum", feld_name: "Datum" }],
+        rows: [],
+      })),
+    ],
+    async (client, requests) => {
+      const bills = await callTool(client, "search_parliament_open_data", {
+        dataset: "government_bills",
+        filters: { GP_CODE: ["XXVII"] },
+      });
+      const expected = { GP_CODE: ["XXVII"], NRBR: ["NR"], VHG: ["RV"] };
+      assert.deepEqual(requests[0]?.body, expected);
+      assert.deepEqual(bills.filters, expected);
+
+      const other = await client.callTool({
+        name: "search_parliament_open_data",
+        arguments: { dataset: "government_bills", filters: { VHG: ["ANTR"] } },
+      });
+      assert.equal(other.isError, true);
+      assert.match(
+        (other.content as Array<{ text: string }>)[0]?.text ?? "",
+        /contains only VHG RV/u,
+      );
+      assert.equal(requests.length, 1);
+    },
+  );
+});
+
 test("dates without a legislative period select the periods of the dates", async () => {
   const empty = {
     count: 0,

@@ -42,6 +42,8 @@ All notable changes to this project are documented in this file. The format foll
 - A failed list of answer dates, committee report, or popular-initiative result no longer disappears without notice:
   the tools report it in `warnings`. The participation search reports the number of failures in `failedReads`
   instead of `failedRecords`.
+- The Open Data record datasets, such as `government_bills` or `petitions`, send the record type of their catalog
+  page. Before, they returned the records of all types.
 
 ## [1.0.0] - 2026-11-04
 
