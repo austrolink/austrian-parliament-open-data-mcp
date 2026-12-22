@@ -48,7 +48,25 @@ export interface LawRecord {
   billPath: string | undefined;
   /** For a committee report: the bill or motion that the report is about. */
   mainRecordPath: string | undefined;
+  /** The gazette numbers that the record names after the publication. */
+  gazetteNumbers: string[];
   steps: LawStep[];
+}
+
+/** Reads "Bundesgesetzblatt I Nr. 91/2026" as "BGBl. I Nr. 91/2026". */
+function gazetteNumbersOf(
+  status: Record<string, unknown> | undefined,
+): string[] {
+  const links = Array.isArray(status?.bgbllinks) ? status.bgbllinks : [];
+  return links.flatMap((rawLink) => {
+    const match =
+      /^Bundesgesetzblatt\s+(I{1,3})\s+Nr\.\s*(\d+)\/(\d{4})$/u.exec(
+        stringValue(asRecord(rawLink)?.title)?.trim() ?? "",
+      );
+    return match === null
+      ? []
+      : [`BGBl. ${match[1]} Nr. ${Number(match[2])}/${match[3]}`];
+  });
 }
 
 const LINK = /<a\s+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/iu;
@@ -110,7 +128,11 @@ function decisionStep(
                 `/gegenstand/${legislativePeriod}/NRSITZ/${session}`,
               ),
     protocolUrl: toOfficialUrl(protocol?.url),
-    outcome: parsed.outcome,
+    // An accepted report that rejects a motion means that the motion failed.
+    outcome:
+      parsed.rejectsMotion && parsed.outcome === "accepted"
+        ? "rejected"
+        : parsed.outcome,
     inFavor: parsed.inFavor,
     against: parsed.against,
     unanimous: parsed.unanimous,
@@ -236,6 +258,7 @@ export function extractLawRecord(payload: unknown, path: string): LawRecord {
     draftPath: recordPath(toOfficialUrl(preconst?.url)),
     billPath,
     mainRecordPath: recordPath(toOfficialUrl(mainReference?.url)),
+    gazetteNumbers: gazetteNumbersOf(status),
     steps: steps.sort((left, right) =>
       (left.date ?? "").localeCompare(right.date ?? ""),
     ),

@@ -161,8 +161,20 @@ export function registerVotesTool(server: McpServer): void {
         );
 
       const byParty = new Map<string, { inFavor: number; against: number }>();
+      const knownParties = [
+        ...new Set(
+          decisions.flatMap((entry) => [...entry.inFavor, ...entry.against]),
+        ),
+      ];
       for (const entry of decisions) {
-        for (const name of entry.inFavor) {
+        // A unanimous decision without a party list counts for each party.
+        const inFavor =
+          entry.unanimous &&
+          entry.inFavor.length === 0 &&
+          entry.against.length === 0
+            ? knownParties
+            : entry.inFavor;
+        for (const name of inFavor) {
           const counts = byParty.get(name) ?? { inFavor: 0, against: 0 };
           counts.inFavor += 1;
           byParty.set(name, counts);

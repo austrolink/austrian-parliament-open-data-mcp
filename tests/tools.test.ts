@@ -52,6 +52,7 @@ import {
 import { extractInquiries } from "../src/domain/inquiries.js";
 import {
   extractSessionDecisions,
+  parseDecisionStage,
   partyAgreement,
 } from "../src/domain/votes.js";
 import {
@@ -2450,8 +2451,13 @@ test("session decisions separate plenary, committee, and other sittings", () => 
                 url: "/gegenstand/XXVIII/I/639",
                 stages: [
                   {
+                    // The committee of the National Council is not a decision of this sitting.
                     date: "30.09.2026",
                     text: '<a href="/ausschuss/XXVIII/A-AS/1">Ausschuss für Arbeit und Soziales</a>: Antrag auf Annahme<br>Dafür: ÖVP, SPÖ, NEOS, GRÜNE, dagegen: FPÖ',
+                  },
+                  {
+                    date: "20.10.2026",
+                    text: '<a href="/ausschuss/BR/BRA-AS/1">Ausschuss für Arbeit, Soziales und Konsumentenschutz</a>: Antrag, keinen Einspruch zu erheben<br>Dafür: ÖVP, SPÖ, dagegen: FPÖ',
                   },
                   {
                     date: "14.10.2026",
@@ -2502,8 +2508,8 @@ test("session decisions separate plenary, committee, and other sittings", () => 
       [
         "TOP 2",
         "committee",
-        "Ausschuss für Arbeit und Soziales",
-        "Antrag auf Annahme",
+        "Ausschuss für Arbeit, Soziales und Konsumentenschutz",
+        "Antrag, keinen Einspruch zu erheben",
         false,
       ],
       [
@@ -4994,4 +5000,37 @@ test("directory surnames keep their particles", () => {
     "Pracher-Hilander",
   );
   assert.equal(directorySurname("von"), undefined);
+});
+
+test("decision outcomes include treaties, a result on the next line, and failed motions", () => {
+  assert.equal(
+    parseDecisionStage(
+      "101. Sitzung des Nationalrates: Genehmigung<br>Dafür: ÖVP, SPÖ, dagegen: FPÖ",
+    ).outcome,
+    "accepted",
+  );
+  const nextLine = parseDecisionStage(
+    "Entschließung 27/AEA<br><b>angenommen</b><br>Dafür: ÖVP, SPÖ, dagegen: FPÖ",
+  );
+  assert.equal(nextLine.decision, "Entschließung 27/AEA angenommen");
+  assert.equal(nextLine.outcome, "accepted");
+  const failed = extractLawRecord(
+    {
+      content: {
+        zitation: "502/A(E)",
+        gp_code: "XXVIII",
+        stages: [
+          {
+            date: "14.10.2026",
+            text: "101. Sitzung des Nationalrates: Antrag, den ablehnenden Ausschussbericht zur Kenntnis zu nehmen: angenommen<br>Dafür: ÖVP, SPÖ, dagegen: FPÖ",
+          },
+        ],
+      },
+    },
+    "/gegenstand/XXVIII/A/502",
+  );
+  assert.equal(
+    failed.steps.find((step) => step.kind === "decision")?.outcome,
+    "rejected",
+  );
 });

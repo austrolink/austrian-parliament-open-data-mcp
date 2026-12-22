@@ -2082,6 +2082,54 @@ test("law status follows a draft to the bill, the decisions, and the gazette", a
     assert.equal(ris?.url.searchParams.get("Applikation"), "BgblAuth");
   });
 
+  // After the publication, the record names the gazette.
+  const published = recordRoute("/gegenstand/XXVIII/I/625", {
+    content: {
+      title: "Strafvollzugsnovelle 2026",
+      zitation: "625 d.B.",
+      ityp: "I",
+      gp_code: "XXVIII",
+      einlangen: "2026-09-22T00:00:00",
+      status: {
+        bgbllinks: [
+          {
+            title: "Bundesgesetzblatt I Nr. 91/2026",
+            link: "http://www.ris.bka.gv.at/Dokument.wxe?Abfrage=BgblAuth&Dokumentnummer=BGBLA_2026_I_91",
+          },
+        ],
+      },
+      phase: [
+        {
+          name: "Plenarberatungen NR",
+          stages: [
+            {
+              date: "14.10.2026",
+              text: "101. Sitzung des Nationalrates: Gesetzesvorschlag in dritter Lesung <b>angenommen</b><br>Dafür: ÖVP, SPÖ, dagegen: FPÖ",
+            },
+          ],
+        },
+      ],
+    },
+  });
+  responseCache.clearMemory();
+  await withApi([published, ...routes], async (client, requests) => {
+    const result = await callTool(client, "get_parliament_law_status", {
+      record: "625 d.B.",
+    });
+    assert.equal(
+      (result.gazette as Record<string, unknown>).number,
+      "BGBl. I Nr. 91/2026",
+    );
+    const risRequests = requests.filter(
+      (request) => request.url.hostname === "data.bka.gv.at",
+    );
+    assert.deepEqual(
+      risRequests.map((request) => request.url.searchParams.get("Bgblnummer")),
+      ["BGBl. I Nr. 91/2026"],
+    );
+  });
+
+  responseCache.clearMemory();
   await withApi(routes, async (client, requests) => {
     const result = await callTool(client, "get_parliament_law_status", {
       gazette: "91/2026",

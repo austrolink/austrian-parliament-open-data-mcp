@@ -471,11 +471,14 @@ records for the status of the committee treatment. To search the text of these p
 `search_parliament_votes` reads the decisions (resolutions) in the record of each sitting. They contain the plenary
 decisions of the sitting and the committee decisions on its agenda items, each with the parties in favor and against.
 The tool keeps only the third reading of a law when a second reading has the same result. A decision without votes
-against counts as unanimous. An accepted report that rejects a motion (ablehnender Ausschussbericht) means that the
-motion failed. The party agreement shows, for each pair of parties, the share of decisions in which both voted the same
-way. Postponed motions come from the website search for record pages with the word "vertagt" and from the motion
-list (filter list 101), which gives the proposing party. Roll-call votes come from the protocol passages that mention
-them.
+against counts as unanimous. A unanimous decision without a list of parties counts as a vote in favor for each party.
+The approval of a state treaty (Genehmigung) and a note (Kenntnisnahme) count as accepted, also when the result is
+on the next line of the record. An accepted report that rejects a motion (ablehnender Ausschussbericht) means that
+the motion failed. For a Federal Council sitting, the committee decisions are those of the Federal Council
+committees; the earlier committee stage in the National Council is left out. The party agreement shows, for each pair
+of parties, the share of decisions in which both voted the same way. Postponed motions come from the website search
+for record pages with the word "vertagt" and from the motion list (filter list 101), which gives the proposing party.
+Roll-call votes come from the protocol passages that mention them.
 
 ### Written inquiries
 
@@ -606,10 +609,12 @@ voice in the recording was synthetic. A missing label does not prove that no AI 
 the government bill; for a committee report, it follows the link to the main record. The National Council decision is
 the vote in third reading. The tool counts the statements on the draft with the statement list.
 
-The Parliament records do not contain the Federal Law Gazette number. For this number, the tool uses the Open
-Government Data interface of the RIS (Rechtsinformationssystem des Bundes). Each gazette entry in the RIS names the
-legislative period, the government bill or motion, and the committee report. After the National Council decision, the
-tool searches the gazettes of the next 240 days and keeps the entry that names the record. With a gazette number, the
+After the publication, the record names the Federal Law Gazette, and the tool reads this entry from the Open
+Government Data interface of the RIS (Rechtsinformationssystem des Bundes). Otherwise, each gazette entry in the RIS
+names the legislative period, the government bill or motion, and the committee report. After the National Council
+decision, the tool searches the gazettes of the next 240 days and keeps the entry that names the record. When the
+National Council approves a state treaty, the tool follows it to the gazette too. When a motion fails because the
+National Council accepted a report that rejects it, the tool does not search for a gazette. With a gazette number, the
 tool reads the entry and then the record that it names. The RIS has the authentic gazette from 2004. Some gazettes
 have no parliamentary record, for example a decision of the Constitutional Court. Budget laws have no Federal Council
 decision.

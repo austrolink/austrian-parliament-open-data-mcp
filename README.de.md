@@ -499,11 +499,14 @@ verwende `search_parliament_website` mit der Kategorie `expert_information`.
 `search_parliament_votes` liest die Beschlüsse in den Akten jeder Sitzung. Sie enthalten Plenarbeschlüsse und
 Ausschussbeschlüsse zu Tagesordnungspunkten, jeweils mit den dafür und dagegen stimmenden Klubs. Hat eine zweite
 Lesung dasselbe Ergebnis wie eine dritte Lesung, behält das Werkzeug nur die dritte Lesung eines Gesetzes. Ein
-Beschluss ohne Gegenstimmen gilt als einstimmig. Ein angenommener Bericht, der einen Antrag ablehnt, bedeutet, dass
-der Antrag gescheitert ist. Die Klubübereinstimmung zeigt für jedes Klubpaar den Anteil der Beschlüsse, bei denen
-beide gleich abgestimmt haben. Vertagte Anträge stammen aus der Website-Suche nach Aktenseiten mit dem Wort
-„vertagt“ und aus der Antragsliste (Filterliste 101), die den einbringenden Klub enthält. Namentliche Abstimmungen
-stammen aus Protokollpassagen, in denen sie erwähnt werden.
+Beschluss ohne Gegenstimmen gilt als einstimmig. Ein einstimmiger Beschluss ohne Klubliste zählt für jeden Klub als
+Zustimmung. Die Genehmigung eines Staatsvertrags und eine Kenntnisnahme gelten als angenommen, auch wenn das Ergebnis
+in der nächsten Zeile des Akts steht. Ein angenommener Bericht, der einen Antrag ablehnt, bedeutet, dass der Antrag
+gescheitert ist. Bei einer Sitzung des Bundesrats sind die Ausschussbeschlüsse jene der Ausschüsse des Bundesrats;
+die frühere Ausschussphase im Nationalrat lässt das Werkzeug aus. Die Klubübereinstimmung zeigt für jedes Klubpaar
+den Anteil der Beschlüsse, bei denen beide gleich abgestimmt haben. Vertagte Anträge stammen aus der Website-Suche
+nach Aktenseiten mit dem Wort „vertagt“ und aus der Antragsliste (Filterliste 101), die den einbringenden Klub
+enthält. Namentliche Abstimmungen stammen aus Protokollpassagen, in denen sie erwähnt werden.
 
 ### Schriftliche Anfragen
 
@@ -650,13 +653,15 @@ Werkzeug dem Link zur Regierungsvorlage; bei einem Ausschussbericht folgt es dem
 des Nationalrats ist die Abstimmung in dritter Lesung. Das Werkzeug zählt Stellungnahmen zum Entwurf anhand der
 Stellungnahmenliste.
 
-Die Akten des Parlaments enthalten keine Nummer des Bundesgesetzblatts. Dafür verwendet das Werkzeug die
-Open-Government-Data-Schnittstelle des RIS (Rechtsinformationssystem des Bundes). Jeder RIS-Eintrag nennt
+Nach der Kundmachung nennt der Akt das Bundesgesetzblatt, und das Werkzeug liest diesen Eintrag über die
+Open-Government-Data-Schnittstelle des RIS (Rechtsinformationssystem des Bundes). Andernfalls nennt jeder RIS-Eintrag
 Gesetzgebungsperiode, Regierungsvorlage oder Antrag und Ausschussbericht. Nach dem Beschluss des Nationalrats
-durchsucht das Werkzeug die Bundesgesetzblätter der folgenden 240 Tage und übernimmt den Eintrag, der den Akt
-nennt. Bei einer BGBl.-Nummer liest es den Eintrag und anschließend den darin genannten Akt. Das RIS stellt das
-authentische Bundesgesetzblatt ab 2004 bereit. Manche Bundesgesetzblätter haben keinen Parlamentsakt, etwa eine
-Entscheidung des Verfassungsgerichtshofs. Budgetgesetze haben keinen Beschluss des Bundesrats.
+durchsucht das Werkzeug die Bundesgesetzblätter der folgenden 240 Tage und übernimmt den Eintrag, der den Akt nennt.
+Genehmigt der Nationalrat einen Staatsvertrag, verfolgt das Werkzeug ihn ebenfalls bis zum Bundesgesetzblatt.
+Scheitert ein Antrag, weil der Nationalrat einen ablehnenden Bericht annimmt, sucht das Werkzeug kein
+Bundesgesetzblatt. Bei einer BGBl.-Nummer liest es den Eintrag und anschließend den darin genannten Akt. Das RIS
+stellt das authentische Bundesgesetzblatt ab 2004 bereit. Manche Bundesgesetzblätter haben keinen Parlamentsakt, etwa
+eine Entscheidung des Verfassungsgerichtshofs. Budgetgesetze haben keinen Beschluss des Bundesrats.
 
 ### Abstimmungen, Verfahren und weitere Datensätze
 

@@ -136,6 +136,21 @@ async function statementsOf(draft: LawRecord) {
   }
 }
 
+/**
+ * The gazette of a law: the record names it after the publication, which
+ * needs one RIS request. Otherwise the RIS issues after the decision.
+ */
+async function gazetteOf(
+  record: LawRecord,
+  decisionDate: string,
+): Promise<GazetteEntry | undefined> {
+  for (const number of record.gazetteNumbers) {
+    const entry = await getGazetteEntry(number);
+    if (entry !== undefined) return entry;
+  }
+  return findGazetteEntry(record, decisionDate);
+}
+
 export function registerLawStatusTool(server: McpServer): void {
   server.registerTool(
     "get_parliament_law_status",
@@ -236,7 +251,7 @@ export function registerLawStatusTool(server: McpServer): void {
         nationalCouncil?.outcome !== "accepted" ||
         nationalCouncil.date === undefined
           ? undefined
-          : findGazetteEntry(main, nationalCouncil.date),
+          : gazetteOf(main, nationalCouncil.date),
       ]);
       entry ??= foundEntry;
 

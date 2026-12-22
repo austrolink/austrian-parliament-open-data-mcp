@@ -35,7 +35,14 @@ function parties(value: string | undefined): string[] {
 
 function outcomeOf(text: string): Decision["outcome"] {
   if (/\b(?:abgelehnt|nicht angenommen)\b/iu.test(text)) return "rejected";
-  if (/\bangenommen\b/iu.test(text)) return "accepted";
+  // The National Council approves a state treaty with "Genehmigung".
+  if (
+    /\b(?:angenommen|genehmigt|Genehmigung|Kenntnisnahme|zur Kenntnis genommen|Zustimmung)\b/iu.test(
+      text,
+    )
+  ) {
+    return "accepted";
+  }
   return undefined;
 }
 
@@ -44,6 +51,8 @@ export interface ParsedStage {
   sessionNumber: string | undefined;
   committee: string | undefined;
   committeeLink: boolean;
+  /** The chamber of the committee, from its link or name. */
+  committeeChamber: "NR" | "BR" | undefined;
   inFavor: string[];
   against: string[];
   unanimous: boolean;
@@ -55,20 +64,47 @@ export interface ParsedStage {
 export function parseDecisionStage(html: string): ParsedStage {
   const [headHtml = "", ...rest] = html.split(/<br\s*\/?>/iu);
   const head = stripHtml(headHtml).replace(/\s+/gu, " ").trim();
-  const positionsText = stripHtml(rest.join(" ")).replace(/\s+/gu, " ");
+  const lines = rest
+    .map((line) => stripHtml(line).replace(/\s+/gu, " ").trim())
+    .filter(Boolean);
+  const positionsText = lines.join(" ");
   const committee = /^([^:]*ausschuss[^:]*):/iu.exec(head)?.[1]?.trim();
-  const decision = head
-    .replace(/^\d+\. Sitzung[^:]*:\s*/u, "")
-    .replace(/^[^:]*ausschuss[^:]*:\s*/iu, "")
-    .trim();
+  // A plenary decision can name a report, as in "Antrag, den ablehnenden
+  // Ausschussbericht zur Kenntnis zu nehmen: angenommen".
+  const title = (
+    committee === undefined
+      ? head.replace(/^\d+\. Sitzung[^:]*:\s*/u, "")
+      : head.slice(head.indexOf(":") + 1)
+  ).trim();
+  // The outcome can follow on the next line: "…Entschließung<br>angenommen".
+  const outcomeLine =
+    outcomeOf(title) === undefined
+      ? lines.find(
+          (line) =>
+            !POSITIONS.test(line) &&
+            !/^einstimmig\b/iu.test(line) &&
+            outcomeOf(line) !== undefined,
+        )
+      : undefined;
+  const decision =
+    outcomeLine === undefined ? title : `${title} ${outcomeLine}`.trim();
   const positions = POSITIONS.exec(positionsText);
   const inFavor = parties(positions?.[1]);
   const against = parties(positions?.[2]);
+  const committeeLink = /href\s*=\s*["']\/ausschuss\/([^/"']+)\//iu.exec(
+    headHtml,
+  )?.[1];
   return {
     decision,
     sessionNumber: /^(\d+)\. Sitzung/u.exec(head)?.[1],
     committee,
-    committeeLink: /href\s*=\s*["']\/ausschuss\//iu.test(headHtml),
+    committeeLink: committeeLink !== undefined,
+    committeeChamber:
+      committeeLink === "BR" || /Bundesrat/iu.test(committee ?? "")
+        ? "BR"
+        : committeeLink !== undefined || committee !== undefined
+          ? "NR"
+          : undefined,
     inFavor,
     against,
     unanimous:
@@ -128,6 +164,15 @@ export function extractSessionDecisions(
               : date !== undefined && date >= target.date
                 ? "plenary"
                 : "committee";
+        // A Federal Council item also lists the earlier committee stage of
+        // the National Council.
+        if (
+          stageType === "committee" &&
+          target.citation.endsWith("/BRSITZ") &&
+          parsed.committeeChamber !== "BR"
+        ) {
+          continue;
+        }
         const fsth = Array.isArray(stage.fsth)
           ? asRecord(stage.fsth[0])
           : undefined;

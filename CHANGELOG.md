@@ -26,6 +26,11 @@ All notable changes to this project are documented in this file. The format foll
   "von". Hyphenated names and words, such as "Pracher-Hilander", are found again.
 - The website-search preselection no longer skips full protocols that the search does not find, and a failed record
   or passage no longer fails a whole word count; the result reports it.
+- The law status includes the National Council's approval of state treaties, and a motion that failed with a report
+  that rejects it no longer counts as passed. Decision results on the next line of a record are read. The law status
+  reads the gazette that the record names with one RIS request.
+- The party counts of decisions include unanimous decisions without a party list, and Federal Council sittings no
+  longer show the committee votes of the National Council.
 
 ## [1.0.0] - 2026-11-04
 
