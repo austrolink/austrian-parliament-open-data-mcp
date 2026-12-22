@@ -427,7 +427,7 @@ Committee meetings are not public, so the press releases (Parlamentskorresponden
 a meeting. `get_parliament_committee` reads the committee page: the committee decisions that settled an item, the
 meeting dates, and the reports to the plenary. The committee decision on a report is a step in the record of the
 report, so the tool reads these records for the meetings that it shows. Pending items include motions that the
-committee postponed.
+committee postponed. With a meeting date, the tool uses the committee of the legislative period of that date.
 
 ### History and records
 
@@ -464,8 +464,9 @@ the same record again. For older committees, the hearing protocol is part of the
 `search_parliament_expert_information` reads the list of expert publications (filter list 616) with the server-side
 filters for the type and the date, and the list of legal monitorings (filter list 614). The reports of the Court of
 Audit come from the record list (filter list 101, document type `BRH`); for the returned reports, the tool reads the
-records for the status of the committee treatment. To search the text of these publications, use
-`search_parliament_website` with the category `expert_information`.
+records for the status of the committee treatment. With dates and no legislative period, the tool finds the reports
+of all periods. To search the text of these publications, use `search_parliament_website` with the category
+`expert_information`.
 
 ### Votes and decisions
 
@@ -496,6 +497,8 @@ the President of the National Council or to a committee chair. The answer days c
 
 `search_parliament_consultations` reads the Parliament's list of ministerial drafts in review (filter list 143). The
 end of the review period is a step in the record of each draft, so the tool reads the records of the matching drafts.
+With dates and no legislative period, the tool reads the periods of the dates and of the 180 days before them, because
+a review period can end in the next legislative period. The overview does the same for its date range.
 `get_parliament_consultation_statements` reads all statements on a record in one request (filter list 142). Each
 public statement has a link; non-public statements have none. Statements with a date after the end of the review
 period count as late. The tool returns the complete list as a Markdown table in `displayMarkdown`, so that the

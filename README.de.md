@@ -452,7 +452,8 @@ Ausschusssitzungen sind nicht öffentlich. Daher sind Presseaussendungen (Parlam
 öffentlichen Berichte über eine Sitzung. `get_parliament_committee` liest die Ausschussseite: Beschlüsse zu
 erledigten Punkten, Sitzungstermine und Berichte an das Plenum. Der Beschluss eines Ausschusses zu einem Bericht
 ist ein Schritt in dessen Aktenverlauf. Daher liest das Werkzeug für angezeigte Sitzungen auch diese Akten. Offene
-Punkte umfassen Anträge, die der Ausschuss vertagt hat.
+Punkte umfassen Anträge, die der Ausschuss vertagt hat. Mit einem Sitzungsdatum verwendet das Werkzeug den Ausschuss
+der Gesetzgebungsperiode dieses Datums.
 
 ### Geschichte und Akten
 
@@ -493,8 +494,9 @@ Ausschüssen ist das Befragungsprotokoll Teil der Aussendung.
 `search_parliament_expert_information` liest mit serverseitigen Filtern nach Typ und Datum die Liste der
 Fachpublikationen (Filterliste 616) sowie die Liste des Rechtsmonitorings (Filterliste 614). Rechnungshofberichte
 stammen aus der Aktenliste (Filterliste 101, Dokumenttyp `BRH`). Für die gefundenen Berichte liest das Werkzeug die
-Akten, um den Stand der Behandlung im Ausschuss zu ermitteln. Um den Inhalt dieser Veröffentlichungen zu durchsuchen,
-verwende `search_parliament_website` mit der Kategorie `expert_information`.
+Akten, um den Stand der Behandlung im Ausschuss zu ermitteln. Mit Datumsangaben und ohne Gesetzgebungsperiode findet
+das Werkzeug die Berichte aller Perioden. Um den Inhalt dieser Veröffentlichungen zu durchsuchen, verwende
+`search_parliament_website` mit der Kategorie `expert_information`.
 
 ### Abstimmungen und Beschlüsse
 
@@ -527,7 +529,9 @@ Ausschussvorsitz. Die Antwortdauer ergibt sich aus den Antwortdaten.
 
 `search_parliament_consultations` liest die Liste der Ministerialentwürfe in Begutachtung (Filterliste 143). Das
 Ende der Begutachtungsfrist ist ein Schritt im Akt jedes Entwurfs. Daher liest das Werkzeug die Akten der passenden
-Entwürfe. `get_parliament_consultation_statements` liest alle Stellungnahmen zu einem Akt mit einer Anfrage
+Entwürfe. Mit Datumsangaben und ohne Gesetzgebungsperiode liest das Werkzeug die Perioden der Daten und der 180 Tage
+davor, weil eine Begutachtungsfrist in der nächsten Gesetzgebungsperiode enden kann. Die Übersicht macht das ebenso
+für ihren Zeitraum. `get_parliament_consultation_statements` liest alle Stellungnahmen zu einem Akt mit einer Anfrage
 (Filterliste 142). Jede öffentliche Stellungnahme hat einen Link; nicht öffentliche Stellungnahmen haben keinen.
 Stellungnahmen mit einem Datum nach Ende der Begutachtungsfrist gelten als verspätet. Das Werkzeug gibt die
 vollständige Liste als Markdown-Tabelle in `displayMarkdown` zurück, damit der Assistent sie direkt im Chat anzeigen

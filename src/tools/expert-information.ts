@@ -87,7 +87,7 @@ export function registerExpertInformationTool(server: McpServer): void {
           .regex(/^(?:[IVXLCDM]+|all)$/u)
           .optional()
           .describe(
-            "For Court of Audit reports; default is the current period.",
+            "For Court of Audit reports; default is the current period, or all periods when dates are given.",
           ),
         max_results: z.number().int().min(1).max(50).default(15),
       },
@@ -116,8 +116,11 @@ export function registerExpertInformationTool(server: McpServer): void {
       }
       const queryTerms = terms(query);
       if (source === "audit_court") {
+        // With dates, the date filter selects the reports of any period.
         const period =
-          legislative_period === "all"
+          legislative_period === "all" ||
+          (legislative_period === undefined &&
+            (start_date !== undefined || end_date !== undefined))
             ? undefined
             : (legislative_period ?? currentLegislativePeriod());
         const reports = (

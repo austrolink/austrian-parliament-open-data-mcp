@@ -134,13 +134,13 @@ export function extractConsultations(result: FilterResult): Consultation[] {
   });
 }
 
-/** Ministerial drafts in review (Begutachtung) of one legislative period. */
+/** Ministerial drafts in review (Begutachtung) of legislative periods. */
 export async function getConsultations(
-  legislativePeriod: string,
+  legislativePeriods: string | string[],
   status: "open" | "closed" | "all",
 ): Promise<Consultation[]> {
   const filters: Record<string, string[]> = {
-    GP_CODE: [legislativePeriod],
+    GP_CODE: [legislativePeriods].flat(),
     DOKTYP: ["MEG"],
   };
   if (status !== "all") filters.AKTIV = [status === "open" ? "J" : "N"];
@@ -288,7 +288,7 @@ export interface ConsultationWithDeadline {
  * is read from its record; otherwise only for the returned drafts.
  */
 export async function findConsultations(options: {
-  legislativePeriod: string;
+  legislativePeriod: string | string[];
   status: "open" | "closed" | "all";
   terms: string[];
   /** Words in one of the topics, for example "Klima". */

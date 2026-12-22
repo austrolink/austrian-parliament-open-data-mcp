@@ -108,13 +108,38 @@ export function compareSessionTargets(
 
 let latestNationalCouncilPeriod: { period: string; date: string } | undefined;
 
-// Start dates of National Council legislative periods. They only let the
-// first search start the plenary-session index early; the protocol index
-// still determines the period that is searched.
+// The first sittings of the National Council legislative periods, newest
+// first. A period lasts until the next one starts. For the current period,
+// the protocol index decides; these dates let a search start early.
 const LEGISLATIVE_PERIOD_STARTS: Array<[string, string]> = [
   ["2024-10-24", "XXVIII"],
   ["2019-10-23", "XXVII"],
   ["2017-11-09", "XXVI"],
+  ["2013-10-29", "XXV"],
+  ["2008-10-28", "XXIV"],
+  ["2006-10-30", "XXIII"],
+  ["2002-12-20", "XXII"],
+  ["1999-10-29", "XXI"],
+  ["1996-01-15", "XX"],
+  ["1994-11-07", "XIX"],
+  ["1990-11-05", "XVIII"],
+  ["1986-12-17", "XVII"],
+  ["1983-05-19", "XVI"],
+  ["1979-06-05", "XV"],
+  ["1975-11-04", "XIV"],
+  ["1971-11-04", "XIII"],
+  ["1970-03-31", "XII"],
+  ["1966-03-30", "XI"],
+  ["1962-12-14", "X"],
+  ["1959-06-09", "IX"],
+  ["1956-06-08", "VIII"],
+  ["1953-03-18", "VII"],
+  ["1949-11-08", "VI"],
+  ["1945-12-19", "V"],
+  ["1930-12-02", "IV"],
+  ["1927-05-18", "III"],
+  ["1923-11-20", "II"],
+  ["1920-11-10", "I"],
 ];
 
 /**
@@ -137,6 +162,28 @@ export function currentPeriodFrom(
 
 export function currentLegislativePeriod(): string {
   return currentPeriodFrom(latestNationalCouncilPeriod, viennaDate());
+}
+
+/** The legislative periods that overlap a date range, oldest first. */
+export function legislativePeriodsBetween(
+  startDate: string,
+  endDate: string,
+): string[] {
+  const periods = LEGISLATIVE_PERIOD_STARTS.filter(
+    ([start], index) =>
+      start <= endDate &&
+      (index === 0 ||
+        (LEGISLATIVE_PERIOD_STARTS[index - 1]?.[0] ?? "") > startDate),
+  )
+    .map(([, period]) => period)
+    .reverse();
+  // A period after the last known start comes from the protocol index.
+  const latestKnown = LEGISLATIVE_PERIOD_STARTS[0]?.[0] ?? "";
+  const current = currentLegislativePeriod();
+  if (endDate >= latestKnown && !periods.includes(current)) {
+    periods.push(current);
+  }
+  return periods;
 }
 
 export async function getSessionTargets(

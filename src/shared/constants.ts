@@ -36,3 +36,6 @@ export const END_DATE_TEXT = "Inclusive end date (YYYY-MM-DD).";
 
 export const RECORD_PATH_TEXT =
   "Official relative record path from a search result.";
+
+/** A review period ends at most this many days after the draft arrives. */
+export const REVIEW_LOOKBACK_DAYS = 180;

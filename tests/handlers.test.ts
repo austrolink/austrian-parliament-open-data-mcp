@@ -2708,6 +2708,30 @@ test("investigative committee search keeps quote hits of the committee's protoco
   );
 });
 
+test("dates without a legislative period select the periods of the dates", async () => {
+  const empty = {
+    count: 0,
+    header: [{ label: "Datum", feld_name: "Datum" }],
+    rows: [],
+  };
+  await withApi(
+    [filterRoute(143, () => empty), filterRoute(101, () => empty)],
+    async (client, requests) => {
+      await callTool(client, "search_parliament_consultations", {
+        deadline_from: "2024-12-01",
+        deadline_to: "2024-12-31",
+      });
+      assert.deepEqual(requests[0]?.body?.GP_CODE, ["XXVII", "XXVIII"]);
+      await callTool(client, "search_parliament_expert_information", {
+        source: "audit_court",
+        start_date: "2023-01-01",
+        end_date: "2023-12-31",
+      });
+      assert.equal(requests.at(-1)?.body?.GP_CODE, undefined);
+    },
+  );
+});
+
 test("expert information combines publications and legal monitorings", async () => {
   await withApi(
     [

@@ -36,6 +36,8 @@ All notable changes to this project are documented in this file. The format foll
 - The speech search finds the calls to order and other events of a person by the person's link, also when the search
   name has a title, and "Hammer" no longer finds "Hammerl". The transcript search of contributions reads every part of
   a continued speech.
+- Dates without a legislative period no longer limit consultations, the overview, Court of Audit reports, and
+  committee meetings to the current period. The tools use the periods of the dates.
 
 ## [1.0.0] - 2026-11-04
 

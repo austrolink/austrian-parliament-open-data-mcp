@@ -2,7 +2,12 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { toOfficialUrl } from "../api/parliament-api.js";
 import { findConsultations } from "../domain/consultations.js";
-import { currentLegislativePeriod } from "../domain/sessions.js";
+import { addDays } from "../api/cache.js";
+import {
+  currentLegislativePeriod,
+  legislativePeriodsBetween,
+} from "../domain/sessions.js";
+import { REVIEW_LOOKBACK_DAYS } from "../shared/constants.js";
 import { validateDateRange } from "../shared/dates.js";
 import { normalizeSearchText, textResult } from "../shared/values.js";
 
@@ -74,14 +79,27 @@ export function registerConsultationsTool(server: McpServer): void {
           36_600,
         );
       }
-      const legislativePeriod =
-        legislative_period ?? currentLegislativePeriod();
+      // A review period ends some weeks after the draft arrives, possibly in
+      // the next legislative period.
+      const periods =
+        legislative_period !== undefined
+          ? [legislative_period]
+          : deadline_from !== undefined || deadline_to !== undefined
+            ? legislativePeriodsBetween(
+                addDays(
+                  deadline_from ?? deadline_to ?? "",
+                  -REVIEW_LOOKBACK_DAYS,
+                ),
+                deadline_to ?? deadline_from ?? "",
+              )
+            : [currentLegislativePeriod()];
+      const legislativePeriod = periods.join(", ");
       const terms =
         query === undefined
           ? []
           : normalizeSearchText(query).split(/\s+/u).filter(Boolean);
       const { matched, items: matching } = await findConsultations({
-        legislativePeriod,
+        legislativePeriod: periods,
         status,
         terms,
         topic,

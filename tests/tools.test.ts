@@ -118,6 +118,7 @@ import {
 import {
   compareSessionTargets,
   currentPeriodFrom,
+  legislativePeriodsBetween,
   sessionTarget,
 } from "../src/domain/sessions.js";
 import {
@@ -4124,6 +4125,23 @@ test("a search of an older period does not change the current period", () => {
   );
   assert.equal(currentPeriodFrom(undefined, "2026-11-04"), "XXVIII");
   assert.equal(currentPeriodFrom(undefined, "2018-01-01"), "XXVI");
+});
+
+test("a date range selects the legislative periods it overlaps", () => {
+  assert.deepEqual(legislativePeriodsBetween("2023-01-01", "2023-12-31"), [
+    "XXVII",
+  ]);
+  assert.deepEqual(legislativePeriodsBetween("2024-06-01", "2024-12-31"), [
+    "XXVII",
+    "XXVIII",
+  ]);
+  assert.deepEqual(legislativePeriodsBetween("2019-10-23", "2019-10-23"), [
+    "XXVII",
+  ]);
+  assert.deepEqual(legislativePeriodsBetween("1945-12-18", "1945-12-19"), [
+    "IV",
+    "V",
+  ]);
 });
 
 test("president lists read offices, clubs, and terms of both chambers", () => {

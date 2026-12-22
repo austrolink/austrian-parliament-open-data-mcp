@@ -12,9 +12,12 @@ import {
 } from "../domain/consultations.js";
 import type { ParliamentEvent } from "../domain/events.js";
 import { getEvents } from "../domain/events.js";
-import { currentLegislativePeriod } from "../domain/sessions.js";
+import { legislativePeriodsBetween } from "../domain/sessions.js";
 import { searchWebsite } from "../domain/site-search.js";
-import { MAX_PROTOCOL_RESPONSE_BYTES } from "../shared/constants.js";
+import {
+  MAX_PROTOCOL_RESPONSE_BYTES,
+  REVIEW_LOOKBACK_DAYS,
+} from "../shared/constants.js";
 import {
   apiDateRange,
   officialDate,
@@ -79,7 +82,11 @@ export function registerOverviewTool(server: McpServer): void {
       const start = start_date ?? viennaDate();
       const end = end_date ?? addDays(start, 6);
       validateDateRange(start, end, MAX_OVERVIEW_DAYS);
-      const legislativePeriod = currentLegislativePeriod();
+      // Review periods that end in the range began some weeks before it.
+      const legislativePeriod = legislativePeriodsBetween(
+        addDays(start, -REVIEW_LOOKBACK_DAYS),
+        end,
+      );
 
       const warnings: string[] = [];
       const noHits = { total: 0, hits: [] };

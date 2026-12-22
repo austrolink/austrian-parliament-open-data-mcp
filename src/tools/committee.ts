@@ -10,7 +10,10 @@ import {
 } from "../domain/committee-page.js";
 import { throwIfCancelled } from "../api/request-context.js";
 import { SESSION_DETAIL_CONCURRENCY } from "../shared/constants.js";
-import { currentLegislativePeriod } from "../domain/sessions.js";
+import {
+  currentLegislativePeriod,
+  legislativePeriodsBetween,
+} from "../domain/sessions.js";
 import { validateDateRange } from "../shared/dates.js";
 import {
   formatDisplayDate,
@@ -88,7 +91,11 @@ export function registerCommitteeTool(server: McpServer): void {
       const today = viennaDate();
       const committees = await getCommittees(
         chamber,
-        legislative_period ?? currentLegislativePeriod(),
+        legislative_period ??
+          (date === undefined
+            ? undefined
+            : legislativePeriodsBetween(date, date)[0]) ??
+          currentLegislativePeriod(),
       );
       const [match, ...others] = matchCommittees(committees, committee);
       if (match === undefined) {
