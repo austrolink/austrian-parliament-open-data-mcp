@@ -127,7 +127,8 @@ test("transcript texts give word counts", live, async () => {
     end_date: "2021-03-26",
   });
   assert.equal(result.transcriptTextReviewed, true);
-  assert.ok(Number(result.totalOccurrences) >= 100);
+  // 87 member uses; the 23 uses of members of the government do not count.
+  assert.ok(Number(result.totalOccurrences) >= 80);
   assert.ok(Number(result.speakersWithMatches) >= 10);
 });
 
@@ -139,6 +140,21 @@ test("the media library time line gives the speakers", live, async () => {
   });
   assert.ok(Number(result.speeches) >= 100);
   assert.ok(list(result.debates).length >= 10);
+});
+
+test("an Open Data record dataset keeps its record type", live, async () => {
+  const result = await call("search_parliament_open_data", {
+    dataset: "government_bills",
+    filters: { GP_CODE: ["XXVII"] },
+    max_results: 1,
+  });
+  assert.deepEqual(result.filters, {
+    GP_CODE: ["XXVII"],
+    NRBR: ["NR"],
+    VHG: ["RV"],
+  });
+  assert.ok(Number(result.sourceTotal) >= 300);
+  assert.ok(Number(result.sourceTotal) <= 500);
 });
 
 test("the website search finds records", live, async () => {
