@@ -2856,6 +2856,11 @@ test("dates without a legislative period select the periods of the dates", async
         deadline_to: "2024-12-31",
       });
       assert.deepEqual(requests[0]?.body?.GP_CODE, ["XXVII", "XXVIII"]);
+      responseCache.clearMemory();
+      await callTool(client, "search_parliament_consultations", {
+        deadline_from: "2024-09-01",
+      });
+      assert.deepEqual(requests.at(-1)?.body?.GP_CODE, ["XXVII", "XXVIII"]);
       await callTool(client, "search_parliament_expert_information", {
         source: "audit_court",
         start_date: "2023-01-01",

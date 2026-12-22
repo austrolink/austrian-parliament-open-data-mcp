@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { toOfficialUrl } from "../api/parliament-api.js";
 import { findConsultations } from "../domain/consultations.js";
-import { addDays } from "../api/cache.js";
+import { addDays, viennaDate } from "../api/cache.js";
 import {
   currentLegislativePeriod,
   legislativePeriodsBetween,
@@ -80,7 +80,8 @@ export function registerConsultationsTool(server: McpServer): void {
         );
       }
       // A review period ends some weeks after the draft arrives, possibly in
-      // the next legislative period.
+      // the next legislative period. Without an end, the range reaches today.
+      const today = viennaDate();
       const periods =
         legislative_period !== undefined
           ? [legislative_period]
@@ -90,7 +91,9 @@ export function registerConsultationsTool(server: McpServer): void {
                   deadline_from ?? deadline_to ?? "",
                   -REVIEW_LOOKBACK_DAYS,
                 ),
-                deadline_to ?? deadline_from ?? "",
+                deadline_to ??
+                  [deadline_from ?? today, today].sort().at(-1) ??
+                  today,
               )
             : [currentLegislativePeriod()];
       const legislativePeriod = periods.join(", ");
