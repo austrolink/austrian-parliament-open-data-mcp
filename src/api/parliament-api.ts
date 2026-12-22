@@ -218,6 +218,49 @@ function storeResponse<T>(
  * reset connection or HTTP 503. Each attempt has its own timeout and passes
  * the rate limiter again. A cancelled tool call stops the waits at once.
  */
+// The server reads only from the Parliament and the RIS, also after redirects.
+const ALLOWED_ORIGINS = new Set([PARLIAMENT_ORIGIN, "https://data.bka.gv.at"]);
+const MAX_REDIRECTS = 5;
+
+function allowedUrl(value: URL | string, base?: URL): URL {
+  const url = new URL(value, base);
+  if (!ALLOWED_ORIGINS.has(url.origin)) {
+    throw new Error(
+      `The server reads only from ${[...ALLOWED_ORIGINS].join(" and ")}, not from ${url.origin}.`,
+    );
+  }
+  return url;
+}
+
+async function fetchAllowed(
+  url: URL | string,
+  init: RequestInit,
+): Promise<Response> {
+  let current = allowedUrl(url);
+  let request = init;
+  for (let redirects = 0; ; redirects += 1) {
+    const response = await fetch(current, { ...request, redirect: "manual" });
+    const location = response.headers.get("location");
+    if (response.status < 300 || response.status > 399 || location === null) {
+      return response;
+    }
+    await response.body?.cancel().catch(() => undefined);
+    if (redirects >= MAX_REDIRECTS) {
+      throw new Error(`Too many redirects (${current.href}).`);
+    }
+    current = allowedUrl(location, current);
+    if (
+      response.status === 303 ||
+      ((response.status === 301 || response.status === 302) &&
+        request.method === "POST")
+    ) {
+      const headers = new Headers(request.headers);
+      headers.delete("Content-Type");
+      request = { ...request, method: "GET", headers, body: null };
+    }
+  }
+}
+
 async function fetchWithRetry(
   url: URL | string,
   init: RequestInit,
@@ -229,7 +272,7 @@ async function fetchWithRetry(
     if (rateLimited) await requestRateLimiter.acquire(signal);
     let delay: number | undefined;
     try {
-      const response = await fetch(url, {
+      const response = await fetchAllowed(url, {
         ...init,
         signal: requestSignal(timeoutMs, signal),
       });

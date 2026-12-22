@@ -47,6 +47,11 @@ All notable changes to this project are documented in this file. The format foll
 - The term history finds the earliest document also when its period has more than 50 hits. It starts the search in
   the earliest decade with hits, which saves requests.
 
+### Security
+
+- Requests follow redirects only to the Parliament website and the RIS interface, and paths from Parliament data
+  cannot lead to other hosts.
+
 ## [1.0.0] - 2026-11-04
 
 ### Added

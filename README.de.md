@@ -815,7 +815,9 @@ ohne Aktivität. Verwende [Conventional Commits](https://www.conventionalcommits
 
 ## Sicherheit
 
-Informationen zum Melden einer Sicherheitslücke findest du in [SECURITY.md](SECURITY.md).
+Der Server liest nur von `https://www.parlament.gv.at` und der RIS-Schnittstelle `https://data.bka.gv.at`. Einer
+Weiterleitung folgt er nur zu diesen Hosts. Informationen zum Melden einer Sicherheitslücke findest du in
+[SECURITY.md](SECURITY.md).
 
 ## Lizenz
 

@@ -186,6 +186,45 @@ function connectionReset(): Promise<Response> {
   );
 }
 
+test("requests follow redirects only within the allowed hosts", async () => {
+  await withApi(
+    [
+      (request) =>
+        request.url.pathname === "/gegenstand/XXVII/I/0001"
+          ? new Response(null, {
+              status: 303,
+              headers: { Location: "/gegenstand/XXVII/I/1?json=TRUE" },
+            })
+          : undefined,
+      (request) =>
+        request.url.pathname === "/gegenstand/XXVII/I/2"
+          ? new Response(null, {
+              status: 302,
+              headers: { Location: "https://example.com/gegenstand" },
+            })
+          : undefined,
+      recordRoute("/gegenstand/XXVII/I/1", { content: { title: "Vorlage" } }),
+    ],
+    async (client, requests) => {
+      const moved = await callTool(client, "get_parliament_record", {
+        path: "/gegenstand/XXVII/I/0001",
+      });
+      assert.deepEqual(moved.record, { content: { title: "Vorlage" } });
+
+      const away = await client.callTool({
+        name: "get_parliament_record",
+        arguments: { path: "/gegenstand/XXVII/I/2" },
+      });
+      assert.equal(away.isError, true);
+      assert.match(
+        (away.content as Array<{ text: string }>)[0]?.text ?? "",
+        /not from https:\/\/example\.com/u,
+      );
+      assert.ok(requests.every((request) => request.url.origin === ORIGIN));
+    },
+  );
+});
+
 test("temporary failures of a request are retried", async () => {
   let attempts = 0;
   await withApi(

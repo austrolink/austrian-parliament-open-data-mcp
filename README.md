@@ -764,7 +764,8 @@ Use [Conventional Commits](https://www.conventionalcommits.org/) for commit mess
 
 ## Security
 
-To report a vulnerability, read [SECURITY.md](SECURITY.md).
+The server reads only from `https://www.parlament.gv.at` and the RIS interface `https://data.bka.gv.at`. It follows a
+redirect only to these hosts. To report a vulnerability, read [SECURITY.md](SECURITY.md).
 
 ## License
 
