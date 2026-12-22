@@ -56,7 +56,8 @@ function userPrompt(text: string) {
 }
 
 const SHOW_TABLES =
-  "Zeige die Tabellen aus displayMarkdown oder displayTable direkt im Chat und verlinke die offiziellen Quellen.";
+  "Zeige die Tabellen aus displayMarkdown oder displayTable direkt im Chat und verlinke die offiziellen Quellen. " +
+  "Hat ein Ergebnis appView, sieht der Benutzer die Tabelle schon in der App-Ansicht: Wiederhole sie dann nicht.";
 
 /** Slash commands for frequent research tasks. */
 export function registerParliamentPrompts(server: McpServer): void {

@@ -22,6 +22,7 @@ votes, legislative processes, people, and other
 - [Example questions](#example-questions)
 - [Tools](#tools)
 - [Prompts and resources](#prompts-and-resources)
+- [Table view (MCP App)](#table-view-mcp-app)
 - [How the searches work](#how-the-searches-work)
 - [Caching and request limits](#caching-and-request-limits)
 - [Data sources, license, and terms of use](#data-sources-license-and-terms-of-use)
@@ -318,6 +319,22 @@ chambers.
 
 When a name matches more than one person, the server asks which person you mean, if the client supports forms (MCP
 elicitation). Otherwise the tool returns the candidates.
+
+## Table view (MCP App)
+
+Sixteen tools return a Markdown table or overview, for example `get_parliament_consultation_statements`,
+`search_parliament_calls_to_order`, and `get_parliament_overview`. When the client supports
+[MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), it shows this Markdown at once in a table view in
+the chat. Visual Studio Code supports MCP Apps (setting `chat.mcp.apps.enabled`), as do Claude and Claude Desktop. The
+view has links, a filter for tables with 8 or more rows, and sorting by a click on a column title. Links open through
+the client.
+
+With the table view, the assistant does not copy the table into its answer. This makes long lists, such as 400
+statements on a draft, appear faster. The assistant receives a copy of the Markdown for its summary. For tables with
+more than 30 rows, the copy has no links, which makes it approximately 40 % smaller. Clients without MCP Apps receive
+the results as before, and the assistant shows the Markdown in its answer.
+
+If your client declares MCP Apps but does not show the view, set `PARLIAMENT_MCP_APP_VIEW=off`.
 
 ## How the searches work
 
@@ -648,6 +665,7 @@ change the behavior:
 | `PARLIAMENT_MCP_DISK_CACHE`          | `off` disables the disk cache. The memory cache stays.                                             |
 | `PARLIAMENT_MCP_CACHE_MAX_MB`        | Sets the size limit of the disk cache. The default is 512 MB.                                      |
 | `PARLIAMENT_MCP_REQUESTS_PER_SECOND` | Sets the client-side rate for filter-list and record requests. The default is 14. `0` disables it. |
+| `PARLIAMENT_MCP_APP_VIEW`            | `off` disables the table view (MCP App). Results then always contain the Markdown for the answer.  |
 
 Long searches send MCP progress notifications when the client supplies a progress token. If the client cancels a tool
 call, the server stops its open requests. Tool responses use compact JSON to keep them small.
@@ -709,7 +727,7 @@ The code has this structure:
 | ------------------- | ------------------------------------------------------------------------- |
 | `src/api/`          | HTTP access, cache, rate limit, and request context                       |
 | `src/domain/`       | Parsing and search logic for sessions, speeches, transcripts, and records |
-| `src/presentation/` | Markdown tables that the assistant shows in the chat                      |
+| `src/presentation/` | Markdown tables and the table view (MCP App) for the chat                 |
 | `src/shared/`       | Constants, date handling, link checks, and general helpers                |
 | `src/tools/`        | One file for each MCP tool, and `index.ts` to register all tools          |
 | `tests/`            | Unit tests and tool tests with a mocked Parliament API                    |

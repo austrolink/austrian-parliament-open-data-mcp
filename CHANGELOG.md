@@ -12,6 +12,9 @@ All notable changes to this project are documented in this file. The format foll
   up to two times with a growing wait. The server follows a `Retry-After` header of up to 10 seconds.
 - Live checks (`npm run test:live`) that send real requests to each interface of the Parliament website and the RIS,
   and a workflow that runs them every Monday.
+- A table view (MCP App) for the 16 tools with Markdown tables. Clients with MCP Apps, such as Visual Studio Code,
+  show the table at once in the chat, with a filter and sorting. The assistant then does not copy the table into its
+  answer, and long tables reach the model without links. `PARLIAMENT_MCP_APP_VIEW=off` disables the view.
 
 ### Fixed
 

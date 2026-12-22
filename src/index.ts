@@ -9,7 +9,8 @@ import { registerParliamentTools } from "./tools/index.js";
 const INSTRUCTIONS =
   "Tools for the Austrian Parliament (parlament.gv.at). To find a record, consultation, or page by words, start with " +
   "search_parliament_website. When a result has displayMarkdown or displayTable, show that Markdown directly in the " +
-  "chat answer; do not save it to a file unless the user asks. For a question about one person, start with " +
+  "chat answer; do not save it to a file unless the user asks. When a result has appView, the user already sees the " +
+  "table in the app view; do not repeat it. For a question about one person, start with " +
   "get_parliament_person_profile. Cite the official links from the results.";
 
 const server = new McpServer(

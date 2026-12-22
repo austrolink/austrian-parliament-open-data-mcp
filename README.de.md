@@ -22,6 +22,7 @@ Protokolle, Tagesordnungen, Abstimmungen, Gesetzgebungsverfahren, Personen und w
 - [Beispielanfragen](#beispielanfragen)
 - [Werkzeuge](#werkzeuge)
 - [Prompts und Ressourcen](#prompts-und-ressourcen)
+- [Tabellenansicht (MCP App)](#tabellenansicht-mcp-app)
 - [Funktionsweise der Suchwerkzeuge](#funktionsweise-der-suchwerkzeuge)
 - [Cache und Anfragelimits](#cache-und-anfragelimits)
 - [Datenquellen, Lizenz und Nutzungsbedingungen](#datenquellen-lizenz-und-nutzungsbedingungen)
@@ -330,6 +331,22 @@ Kammern vervollständigen.
 
 Wenn mehrere Personen zum Namen passen, fragt der Server nach, welche gemeint ist, sofern der Client Formulare
 (MCP-Elicitation) unterstützt. Andernfalls gibt das Werkzeug die möglichen Treffer zurück.
+
+## Tabellenansicht (MCP App)
+
+Sechzehn Werkzeuge liefern eine Markdown-Tabelle oder Übersicht, zum Beispiel `get_parliament_consultation_statements`,
+`search_parliament_calls_to_order` und `get_parliament_overview`. Unterstützt der Client
+[MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), zeigt er dieses Markdown sofort in einer
+Tabellenansicht im Chat. Visual Studio Code unterstützt MCP Apps (Einstellung `chat.mcp.apps.enabled`), ebenso Claude
+und Claude Desktop. Die Ansicht hat Links, einen Filter für Tabellen ab 8 Zeilen und eine Sortierung per Klick auf eine
+Spaltenüberschrift. Links öffnet der Client.
+
+Mit der Tabellenansicht schreibt der Assistent die Tabelle nicht in seine Antwort ab. Dadurch erscheinen lange Listen,
+etwa 400 Stellungnahmen zu einem Entwurf, schneller. Der Assistent erhält eine Kopie des Markdowns für seine
+Zusammenfassung. Bei Tabellen mit mehr als 30 Zeilen enthält die Kopie keine Links und ist dadurch etwa 40 % kleiner.
+Clients ohne MCP Apps erhalten die Ergebnisse wie bisher, und der Assistent zeigt das Markdown in seiner Antwort.
+
+Kündigt dein Client MCP Apps an, zeigt die Ansicht aber nicht, setze `PARLIAMENT_MCP_APP_VIEW=off`.
 
 ## Funktionsweise der Suchwerkzeuge
 
@@ -689,12 +706,13 @@ Der Datenträgercache liegt unter `~/.cache/austrian-parliament-open-data-mcp` o
 der Cache seine Größenbegrenzung, entfernt der Server die ältesten Dateien. Mit diesen Umgebungsvariablen kannst du
 das Verhalten ändern:
 
-| Variable                             | Wirkung                                                                                                  |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `PARLIAMENT_MCP_CACHE_DIR`           | Legt das Cache-Verzeichnis fest.                                                                         |
-| `PARLIAMENT_MCP_DISK_CACHE`          | Mit `off` wird der Datenträgercache deaktiviert. Der Cache im Arbeitsspeicher bleibt aktiv.              |
-| `PARLIAMENT_MCP_CACHE_MAX_MB`        | Legt die Größenbegrenzung des Datenträgercaches fest. Standard: 512 MB.                                  |
-| `PARLIAMENT_MCP_REQUESTS_PER_SECOND` | Legt das clientseitige Limit für Filterlisten- und Aktenanfragen fest. Standard: 14. `0` deaktiviert es. |
+| Variable                             | Wirkung                                                                                                     |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `PARLIAMENT_MCP_CACHE_DIR`           | Legt das Cache-Verzeichnis fest.                                                                            |
+| `PARLIAMENT_MCP_DISK_CACHE`          | Mit `off` wird der Datenträgercache deaktiviert. Der Cache im Arbeitsspeicher bleibt aktiv.                 |
+| `PARLIAMENT_MCP_CACHE_MAX_MB`        | Legt die Größenbegrenzung des Datenträgercaches fest. Standard: 512 MB.                                     |
+| `PARLIAMENT_MCP_REQUESTS_PER_SECOND` | Legt das clientseitige Limit für Filterlisten- und Aktenanfragen fest. Standard: 14. `0` deaktiviert es.    |
+| `PARLIAMENT_MCP_APP_VIEW`            | Mit `off` wird die Tabellenansicht (MCP App) deaktiviert. Die Ergebnisse enthalten dann immer das Markdown. |
 
 Lange Suchen senden MCP-Fortschrittsmeldungen, wenn der Client ein Fortschrittstoken bereitstellt. Bricht der
 Client einen Werkzeugaufruf ab, beendet der Server offene Anfragen. Werkzeugantworten verwenden kompaktes JSON,
@@ -758,7 +776,7 @@ Das Projekt hat folgende Verzeichnisstruktur:
 | ------------------- | --------------------------------------------------------------------------------- |
 | `src/api/`          | HTTP-Zugriff, Cache, Anfragelimit und Anfragekontext                              |
 | `src/domain/`       | Logik zum Parsen und Suchen von Sitzungen, Reden, Protokollen und Akten           |
-| `src/presentation/` | Markdown-Tabellen, die der Assistent im Chat anzeigt                              |
+| `src/presentation/` | Markdown-Tabellen und die Tabellenansicht (MCP App) für den Chat                  |
 | `src/shared/`       | Konstanten, Datumsverarbeitung, Linkprüfungen und allgemeine Hilfen               |
 | `src/tools/`        | Je eine Datei pro MCP-Werkzeug sowie `index.ts` zur Registrierung aller Werkzeuge |
 | `tests/`            | Unit- und Werkzeugtests mit einer simulierten Parlaments-API                      |

@@ -15,6 +15,12 @@ import { ElicitRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import type { ElicitResult } from "@modelcontextprotocol/sdk/types.js";
 import { registerParliamentPrompts } from "../src/prompts/index.js";
 import { registerParliamentResources } from "../src/resources/index.js";
+import {
+  APP_MIME_TYPE,
+  APP_VIEW_META_KEY,
+  TABLE_VIEW_URI,
+  UI_EXTENSION_ID,
+} from "../src/presentation/table-view.js";
 import { registerParliamentTools } from "../src/tools/index.js";
 
 configureResponseCache({ directory: undefined });
@@ -78,6 +84,8 @@ async function withApi(
   routes: Route[],
   run: (client: Client, requests: RecordedRequest[]) => Promise<void>,
   options: {
+    /** The client supports the MCP Apps extension. */
+    appView?: boolean;
     /** Answers elicitation requests; without it, the client has no forms. */
     elicit?: (
       params: Record<string, unknown>,
@@ -115,7 +123,18 @@ async function withApi(
   await server.connect(serverTransport);
   const client = new Client(
     { name: "test-client", version: "0.0.0" },
-    options.elicit === undefined ? {} : { capabilities: { elicitation: {} } },
+    {
+      capabilities: {
+        ...(options.elicit === undefined ? {} : { elicitation: {} }),
+        ...(options.appView === true
+          ? {
+              extensions: {
+                [UI_EXTENSION_ID]: { mimeTypes: [APP_MIME_TYPE] },
+              },
+            }
+          : {}),
+      },
+    },
   );
   const { elicit } = options;
   if (elicit !== undefined) {
@@ -1256,6 +1275,68 @@ test("consultation statements return counts, late statements, and a display tabl
       );
     },
   );
+});
+
+test("a client with MCP Apps sees the statement table in the app view", async () => {
+  const routes = [
+    draftRecord,
+    filterRoute(142, () => ({
+      count: 1,
+      header: [
+        { label: "DATUM", feld_name: "DATUM" },
+        { label: "Von", feld_name: "Von" },
+        { label: "Nr", feld_name: "Nr" },
+      ],
+      rows: [
+        [
+          "21.09.2026",
+          '<a href="/gegenstand/XXVIII/SNME/6202/" target="_blank">Rittler, Paul | Wien (1/SN-137/ME)</a>',
+          "1/SN-137/ME",
+        ],
+      ],
+    })),
+  ];
+  const args = { record: "137/ME", legislative_period: "XXVIII" };
+  await withApi(
+    routes,
+    async (client) => {
+      const { tools } = await client.listTools();
+      const statements = tools.find(
+        (tool) => tool.name === "get_parliament_consultation_statements",
+      );
+      assert.deepEqual(statements?._meta?.ui, { resourceUri: TABLE_VIEW_URI });
+      const view = await client.readResource({ uri: TABLE_VIEW_URI });
+      const html = view.contents[0] as { mimeType?: string; text?: string };
+      assert.equal(html.mimeType, APP_MIME_TYPE);
+      assert.match(html.text ?? "", /ui\/initialize/u);
+
+      const result = await client.callTool({
+        name: "get_parliament_consultation_statements",
+        arguments: args,
+      });
+      const payload = JSON.parse(
+        (result.content as Array<{ text: string }>)[0]?.text ?? "{}",
+      ) as Record<string, unknown>;
+      assert.equal(payload.displayMarkdown, undefined);
+      assert.match(String(payload.appView), /Do not repeat the table/u);
+      assert.match(String(payload.markdownShownInApp), /\| 1\/SN \|/u);
+      const meta = result._meta?.[APP_VIEW_META_KEY] as { markdown: string };
+      assert.match(meta.markdown, /SNME\/6202/u);
+      assert.equal(result.structuredContent, undefined);
+    },
+    { appView: true },
+  );
+  await withApi(routes, async (client) => {
+    const result = await client.callTool({
+      name: "get_parliament_consultation_statements",
+      arguments: args,
+    });
+    const payload = JSON.parse(
+      (result.content as Array<{ text: string }>)[0]?.text ?? "{}",
+    ) as Record<string, unknown>;
+    assert.match(String(payload.displayMarkdown), /\| 1\/SN \|/u);
+    assert.equal(result._meta?.[APP_VIEW_META_KEY], undefined);
+  });
 });
 
 test("protocol search reaches the Federal Assembly over its whole history", async () => {

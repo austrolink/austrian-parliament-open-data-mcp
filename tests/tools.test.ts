@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { beforeEach } from "node:test";
+import vm from "node:vm";
 import {
   extractCallToOrderReferences,
   extractCallsToOrder,
@@ -72,6 +73,13 @@ import {
   parsePopularInitiativeResult,
 } from "../src/domain/participation.js";
 import { mostSupportedStatements } from "../src/presentation/statements-table.js";
+import {
+  createMarkdownRenderer,
+  markdownTableRows,
+  tableViewHtml,
+  withoutLinks,
+} from "../src/presentation/table-view.js";
+import { toAppViewResult } from "../src/shared/app-view.js";
 import {
   extractFederalCouncilPresidents,
   extractLegislativePeriods,
@@ -4687,4 +4695,92 @@ test("only failed connections count as transient network errors", () => {
     false,
   );
   assert.equal(isTransientNetworkError(new TypeError("Invalid URL")), false);
+});
+
+test("the table view renders the Markdown of the tools safely", () => {
+  const render = createMarkdownRenderer();
+  const html = render(
+    [
+      "### Stellungnahmen: Klimagesetz <b>",
+      "",
+      "Quelle: https://www.parlament.gv.at/gegenstand/XXVIII/ME/137 (Stand 22.12.2026)",
+      "",
+      "| Nr. | Absender | Stimmen |",
+      "|---|---|---:|",
+      "| 1/SN | [Rittler, Paul \\| Wien \\[Gemeinde\\]](https://www.parlament.gv.at/a/) | 1.234 |",
+      "| 2/SN | <script>alert(1)</script> | [x](javascript:alert(1)) |",
+      "",
+      "- **Stand:** offen",
+    ].join("\n"),
+  );
+  assert.match(html, /^<h3>Stellungnahmen: Klimagesetz &lt;b&gt;<\/h3>/u);
+  assert.match(
+    html,
+    /Quelle: <a href="https:\/\/www\.parlament\.gv\.at\/gegenstand\/XXVIII\/ME\/137" title="https:[^"]+" [^>]*>gegenstand\/XXVIII\/ME\/137<\/a> \(Stand/u,
+  );
+  assert.match(
+    html,
+    /<td><a href="https:\/\/www\.parlament\.gv\.at\/a\/" [^>]*>Rittler, Paul \| Wien \[Gemeinde\]<\/a><\/td><td class="right">1\.234<\/td>/u,
+  );
+  assert.match(html, /<td>&lt;script&gt;alert\(1\)&lt;\/script&gt;<\/td>/u);
+  assert.doesNotMatch(html, /href="javascript/u);
+  assert.match(html, /<ul><li><strong>Stand:<\/strong> offen<\/li><\/ul>$/u);
+});
+
+test("the view script compiles with and without development helpers", () => {
+  const html = tableViewHtml("9.9.9");
+  const script = /<script>([\s\S]*)<\/script>/u.exec(html)?.[1] ?? "";
+  assert.ok(script.includes("ui/initialize"));
+  // Compiles only; running it needs a browser.
+  assert.doesNotThrow(() => new vm.Script(script));
+  const factory = vm.runInNewContext(
+    `var __name = function (target) { return target; }; (${createMarkdownRenderer.toString()})`,
+  ) as typeof createMarkdownRenderer;
+  assert.equal(factory()("| a |\n|---|\n| b |").includes("<td>b</td>"), true);
+});
+
+test("long tables reach the model without links", () => {
+  const rows = Array.from(
+    { length: 31 },
+    (_value, index) =>
+      `| ${index + 1}/SN | [Absender ${index + 1}](https://www.parlament.gv.at/s/${index}/) | https://www.parlament.gv.at/d/${index}.pdf |`,
+  );
+  const markdown = ["| Nr. | Absender | Link |", "|---|---|---|", ...rows].join(
+    "\n",
+  );
+  assert.equal(markdownTableRows(markdown), 31);
+  assert.equal(
+    withoutLinks("[A \\[x\\]](https://a.at/b_(c)) und https://a.at/x |"),
+    "A \\[x\\] und  |",
+  );
+  const result = toAppViewResult({
+    content: [
+      {
+        type: "text",
+        text: JSON.stringify({ total: 31, displayMarkdown: markdown }),
+      },
+    ],
+  });
+  const payload = JSON.parse(
+    (result.content[0] as { text: string }).text,
+  ) as Record<string, unknown>;
+  assert.equal(payload.total, 31);
+  assert.match(String(payload.appView), /This copy has no links/u);
+  assert.doesNotMatch(String(payload.markdownShownInApp), /https:/u);
+  assert.match(
+    String(payload.markdownShownInApp),
+    /\| 31\/SN \| Absender 31 \|/u,
+  );
+  assert.match(
+    (result._meta?.["io.github.austrolink/table-view"] as { markdown: string })
+      .markdown,
+    /\/s\/30\//u,
+  );
+  const error = {
+    content: [{ type: "text" as const, text: "{}" }],
+    isError: true,
+  };
+  assert.equal(toAppViewResult(error), error);
+  const plain = { content: [{ type: "text" as const, text: '{"total":1}' }] };
+  assert.equal(toAppViewResult(plain), plain);
 });
