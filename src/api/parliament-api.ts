@@ -79,25 +79,69 @@ export interface CachedRequest<T> {
   onStored?: (entry: CacheEntry) => void;
 }
 
-const pendingRequests = new Map<
-  string,
-  Promise<{ body: string; value: unknown }>
->();
+/**
+ * One fetch serves all callers that ask for the same response at the same
+ * time. It stops only when every waiting caller has cancelled.
+ */
+interface PendingRequest {
+  promise: Promise<{ body: string; value: unknown }>;
+  controller: AbortController;
+  waiters: number;
+}
+
+const pendingRequests = new Map<string, PendingRequest>();
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function requestSignal(timeoutMs: number): AbortSignal {
+function requestSignal(
+  timeoutMs: number,
+  cancellation: AbortSignal | undefined,
+): AbortSignal {
   const timeout = AbortSignal.timeout(timeoutMs);
-  const cancellation = currentAbortSignal();
   return cancellation === undefined
     ? timeout
     : AbortSignal.any([timeout, cancellation]);
 }
 
-function isCancellation(error: unknown): boolean {
-  return error instanceof Error && error.name === "AbortError";
+/** The MCP SDK aborts with the text of the client's reason, not an Error. */
+function abortError(reason: unknown): Error {
+  if (reason instanceof Error && reason.name === "AbortError") return reason;
+  return new DOMException(
+    reason instanceof Error
+      ? reason.message
+      : String(reason ?? "The operation was aborted."),
+    "AbortError",
+  );
+}
+
+/** Waits for the promise, or rejects at once when the signal aborts. */
+function untilAborted<T>(
+  promise: Promise<T>,
+  signal: AbortSignal | undefined,
+): Promise<T> {
+  if (signal === undefined) return promise;
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => {
+      reject(abortError(signal.reason));
+    };
+    if (signal.aborted) {
+      onAbort();
+      return;
+    }
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(value);
+      },
+      (error: unknown) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(error as Error);
+      },
+    );
+  });
 }
 
 function officialDateText(isoDate: string): string {
@@ -179,14 +223,15 @@ async function fetchWithRetry(
   init: RequestInit,
   timeoutMs: number,
   rateLimited: boolean,
+  signal: AbortSignal | undefined,
 ): Promise<Response> {
   for (let attempt = 1; ; attempt += 1) {
-    if (rateLimited) await requestRateLimiter.acquire(currentAbortSignal());
+    if (rateLimited) await requestRateLimiter.acquire(signal);
     let delay: number | undefined;
     try {
       const response = await fetch(url, {
         ...init,
-        signal: requestSignal(timeoutMs),
+        signal: requestSignal(timeoutMs, signal),
       });
       if (!isRetryableStatus(response.status)) return response;
       delay = retryDelayMs(attempt, response.headers.get("retry-after"));
@@ -198,13 +243,14 @@ async function fetchWithRetry(
         : undefined;
       if (delay === undefined) throw error;
     }
-    await sleep(delay, currentAbortSignal());
+    await sleep(delay, signal);
   }
 }
 
 async function fetchIntoCache<T>(
   request: CachedRequest<T>,
   stale: CacheEntry | undefined,
+  signal: AbortSignal,
 ): Promise<{ body: string; value: T }> {
   const headers = new Headers(request.init.headers);
   headers.set("User-Agent", USER_AGENT);
@@ -219,6 +265,7 @@ async function fetchIntoCache<T>(
     { ...request.init, headers },
     REQUEST_TIMEOUT_MS,
     request.rateLimited === true,
+    signal,
   );
 
   if (response.status === 304 && stale !== undefined) {
@@ -253,23 +300,40 @@ export async function cachedRequest<T>(request: CachedRequest<T>): Promise<T> {
     }
   }
 
-  const shared = pendingRequests.get(request.key);
-  if (shared !== undefined) {
-    try {
-      return (await shared).value as T;
-    } catch (error) {
-      // Another tool call may have cancelled the shared request.
-      if (!isCancellation(error) || currentAbortSignal()?.aborted) throw error;
-    }
+  // A caller with a larger size limit can succeed where a smaller one fails.
+  const pendingKey = `${request.key}\n${request.maxBytes}`;
+  let pending = pendingRequests.get(pendingKey);
+  if (pending === undefined) {
+    const controller = new AbortController();
+    const entry: PendingRequest = {
+      promise: fetchIntoCache(request, cached, controller.signal),
+      controller,
+      waiters: 0,
+    };
+    pendingRequests.set(pendingKey, entry);
+    // The fetch can settle after all callers have left.
+    void entry.promise
+      .catch(() => undefined)
+      .finally(() => {
+        if (pendingRequests.get(pendingKey) === entry) {
+          pendingRequests.delete(pendingKey);
+        }
+      });
+    pending = entry;
   }
 
-  const pending = fetchIntoCache(request, cached);
-  pendingRequests.set(request.key, pending);
+  const entry = pending;
+  const signal = currentAbortSignal();
+  entry.waiters += 1;
   try {
-    return (await pending).value;
+    return (await untilAborted(entry.promise, signal)).value as T;
   } finally {
-    if (pendingRequests.get(request.key) === pending) {
-      pendingRequests.delete(request.key);
+    entry.waiters -= 1;
+    if (entry.waiters === 0 && signal?.aborted === true) {
+      entry.controller.abort(signal.reason);
+      if (pendingRequests.get(pendingKey) === entry) {
+        pendingRequests.delete(pendingKey);
+      }
     }
   }
 }
@@ -665,6 +729,7 @@ async function checkOfficialLink(
       },
       LINK_CHECK_TIMEOUT_MS,
       false,
+      currentAbortSignal(),
     );
     await response.body?.cancel().catch(() => undefined);
     const result = {

@@ -163,11 +163,13 @@ import {
 import {
   checkOfficialTranscriptLinks,
   filterCacheTtlMs,
+  getJsonRecord,
   getOfficialHtml,
   parseFilterResult,
   searchFilter,
   toOfficialUrl,
 } from "../src/api/parliament-api.js";
+import { runWithToolContext } from "../src/api/request-context.js";
 import {
   cacheKey,
   clearPlenaryDates,
@@ -4783,4 +4785,126 @@ test("long tables reach the model without links", () => {
   assert.equal(toAppViewResult(error), error);
   const plain = { content: [{ type: "text" as const, text: '{"total":1}' }] };
   assert.equal(toAppViewResult(plain), plain);
+});
+
+/** A fetch that answers when the test releases it, or fails when aborted. */
+function heldFetch(body: string) {
+  const state = {
+    calls: 0,
+    signals: [] as Array<AbortSignal | undefined>,
+    release: () => undefined as void,
+  };
+  let releaseAll: (() => void) | undefined;
+  const released = new Promise<void>((resolve) => {
+    releaseAll = resolve;
+  });
+  state.release = () => releaseAll?.();
+  const fetch = async (_input: unknown, init?: RequestInit) => {
+    state.calls += 1;
+    const signal = init?.signal ?? undefined;
+    state.signals.push(signal);
+    await new Promise<void>((resolve, reject) => {
+      void released.then(resolve);
+      signal?.addEventListener("abort", () => {
+        reject(signal.reason as Error);
+      });
+    });
+    return new Response(body, {
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+  return { state, fetch: fetch as typeof globalThis.fetch };
+}
+
+test("a cancelled caller does not fail others that wait for the same request", async () => {
+  const originalFetch = globalThis.fetch;
+  const held = heldFetch('{"content":{}}');
+  globalThis.fetch = held.fetch;
+  try {
+    const first = new AbortController();
+    const second = new AbortController();
+    const load = (signal: AbortSignal) =>
+      runWithToolContext({ signal, progress: undefined }, () =>
+        getJsonRecord("/gegenstand/XXVIII/I/1"),
+      );
+    const firstCall = load(first.signal);
+    const secondCall = load(second.signal);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    // The MCP SDK aborts with the text of the client's reason.
+    first.abort("AbortError: This operation was aborted");
+    await assert.rejects(firstCall, { name: "AbortError" });
+    held.state.release();
+    assert.deepEqual(await secondCall, { content: {} });
+    assert.equal(held.state.calls, 1);
+    assert.equal(held.state.signals[0]?.aborted, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("a shared request stops when all its callers cancel", async () => {
+  const originalFetch = globalThis.fetch;
+  const held = heldFetch('{"content":{}}');
+  globalThis.fetch = held.fetch;
+  try {
+    const callers = [new AbortController(), new AbortController()];
+    const calls = callers.map((controller) =>
+      runWithToolContext(
+        { signal: controller.signal, progress: undefined },
+        () => getJsonRecord("/gegenstand/XXVIII/I/2"),
+      ),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    for (const controller of callers) controller.abort("cancelled");
+    for (const call of calls)
+      await assert.rejects(call, { name: "AbortError" });
+    assert.equal(held.state.signals[0]?.aborted, true);
+    // A later call starts a new request.
+    const later = getJsonRecord("/gegenstand/XXVIII/I/2");
+    held.state.release();
+    assert.deepEqual(await later, { content: {} });
+    assert.equal(held.state.calls, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("callers with a larger size limit do not share a smaller request", async () => {
+  const originalFetch = globalThis.fetch;
+  const held = heldFetch("x".repeat(3000));
+  globalThis.fetch = held.fetch;
+  try {
+    const path = "/dokument/XXVIII/NRSITZ/90/large.html";
+    const small = getOfficialHtml(path, 2000);
+    const large = getOfficialHtml(path, 8000);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    held.state.release();
+    await assert.rejects(small, /exceeds the 2000-byte limit/u);
+    assert.equal((await large).length, 3000);
+    assert.equal(held.state.calls, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("mapWithConcurrency starts no new items after a failure", async () => {
+  let started = 0;
+  await assert.rejects(
+    mapWithConcurrency(
+      Array.from({ length: 40 }, (_value, index) => index),
+      8,
+      async (index) => {
+        started += 1;
+        if (index === 3) {
+          await Promise.resolve();
+          throw new Error("item 3 failed");
+        }
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return index;
+      },
+    ),
+    /item 3 failed/u,
+  );
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(started, 8);
 });

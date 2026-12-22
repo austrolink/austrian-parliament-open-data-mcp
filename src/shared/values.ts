@@ -174,17 +174,24 @@ export async function mapWithConcurrency<T, U>(
   const results = new Array<U>(items.length);
   let nextIndex = 0;
   let completed = 0;
+  let failed = false;
   const workerCount = Math.min(concurrency, items.length);
   await Promise.all(
     Array.from({ length: workerCount }, async () => {
-      while (true) {
+      // After the first error, the call fails; the workers start no new items.
+      while (!failed) {
         throwIfCancelled();
         const index = nextIndex;
         nextIndex += 1;
         if (index >= items.length) return;
         const item = items[index];
         if (item === undefined) continue;
-        results[index] = await mapItem(item);
+        try {
+          results[index] = await mapItem(item);
+        } catch (error) {
+          failed = true;
+          throw error;
+        }
         completed += 1;
         if (progressLabel !== undefined) {
           reportProgress(`${progressLabel}: ${completed}/${items.length}`);
