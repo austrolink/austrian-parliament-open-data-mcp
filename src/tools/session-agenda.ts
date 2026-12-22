@@ -13,8 +13,9 @@ export function registerSessionAgendaTool(server: McpServer): void {
     {
       title: "Get a plenary session agenda",
       description:
-        "Get the agenda of the National Council, Federal Council, or Federal Assembly (Bundesversammlung) for a date, with " +
-        "special activities, agenda amendments, related records, and agenda document links for every session on that date.",
+        "Use for the agenda (Tagesordnung) of the National Council, Federal Council, or Federal Assembly " +
+        "(Bundesversammlung) on a date: special activities, agenda amendments, related records, and agenda " +
+        "document links for every session on that date.",
       inputSchema: {
         date: z.string().describe("Session date (YYYY-MM-DD)."),
         chamber: z.enum([

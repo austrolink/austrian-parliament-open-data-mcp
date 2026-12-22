@@ -51,10 +51,11 @@ export function registerInquiriesTool(server: McpServer): void {
     {
       title: "Search written inquiries and answers",
       description:
-        "Search written parliamentary inquiries (schriftliche Anfragen) of the National Council or Federal Council over up " +
-        "to 366 days, with their answers. Filter by asking member, addressed minister or ministry, party, status (open, " +
-        "overdue past the two-month deadline, answered, urgent), and title words. Returns counts, statistics per addressee " +
-        "with answer rate and average answer days, and the inquiries with links to the answers.",
+        "Use for written parliamentary inquiries (schriftliche Anfragen) of the National Council or Federal " +
+        "Council over up to 366 days, with their answers. Filter by asking member, addressed minister or " +
+        "ministry, party, status (open, overdue after the two-month deadline, answered, urgent), and title " +
+        "words. Returns counts, the answer rate and average answer days per addressee, and the inquiries with " +
+        "links to the answers.",
       inputSchema: {
         start_date: z.string().describe(START_DATE_TEXT),
         end_date: z.string().describe(END_DATE_TEXT),

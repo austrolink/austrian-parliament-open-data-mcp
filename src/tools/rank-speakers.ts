@@ -142,9 +142,10 @@ export function registerRankSpeakersTool(server: McpServer): void {
     {
       title: "Rank plenary speakers by club",
       description:
-        "Rank National Council or Federal Council speakers per club over up to 366 days, by their number of speech " +
-        "entries or by their approximate speaking time from the official video timeline. Uses the club recorded for " +
-        "each speech, including no club, includes ties at the cutoff, and reports unclassified entries.",
+        "Use for rankings of who spoke most: ranks National Council or Federal Council speakers per club over " +
+        "up to 366 days by their number of speech entries or by approximate speaking time from the official " +
+        "video timeline. Uses the club of each speech, including no club, includes ties at the cutoff, and " +
+        "reports unclassified entries.",
       inputSchema: {
         start_date: z.string().describe(START_DATE_TEXT),
         end_date: z.string().describe(END_DATE_TEXT),

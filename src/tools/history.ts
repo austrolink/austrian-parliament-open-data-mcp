@@ -187,10 +187,11 @@ export function registerHistoryTool(server: McpServer): void {
     {
       title: "Get history and records",
       description:
-        "History of the Parliament and the government: presidents of the National Council and the Federal Council since " +
-        "1920 (on a date or by name), federal governments since 1918 with chancellors and parties (on a date, by name, or " +
-        "the holders of a ministry such as Finanzen), the legislative periods with their sittings, and sitting records " +
-        "(longest sittings, latest ends, most speeches; from 2019). Show displayMarkdown directly in the chat answer.",
+        "Use for the history of Parliament and government: presidents of the National Council and the Federal " +
+        "Council since 1920 (on a date or by name), federal governments since 1918 with chancellors and " +
+        "parties (on a date, by name, or the holders of a ministry such as Finanzen), the legislative periods " +
+        "with their sittings, and sitting records (longest sittings, latest ends, most speeches; from 2019). " +
+        "Show displayMarkdown in the chat answer.",
       inputSchema: {
         topic: z.enum([
           "presidents",

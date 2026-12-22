@@ -17,10 +17,10 @@ export function registerConsultationsTool(server: McpServer): void {
     {
       title: "Search consultations on ministerial drafts",
       description:
-        "List review procedures (Begutachtungsverfahren) on ministerial drafts (Ministerialentwürfe) with number, title, " +
-        "ministry, receipt date, end of the review period, number of statements, and link. Filter by title words, open or " +
-        "closed status, topic, ministry code, and the end date of the review period. Then use " +
-        "get_parliament_consultation_statements for the statements on one draft.",
+        "Use to find review procedures (Begutachtungsverfahren) on ministerial drafts (Ministerialentwürfe): " +
+        "number, title, ministry, receipt date, end of the review period, number of statements, and link. " +
+        "Filter by title words, open or closed status, topic, ministry code, and the end of the review " +
+        "period. For the statements on one draft, use get_parliament_consultation_statements.",
       inputSchema: {
         query: z
           .string()

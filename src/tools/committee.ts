@@ -63,10 +63,11 @@ export function registerCommitteeTool(server: McpServer): void {
     {
       title: "Get a committee and its meetings",
       description:
-        "Get a National Council or Federal Council committee by name or code (for example Budgetausschuss or A-LF): officers, " +
-        "planned meetings, the decisions of recent meetings or of the meeting on a date with the parties in favor and " +
-        "against, press releases (Parlamentskorrespondenz) about the committee, and pending items. Committee meetings are " +
-        "not public; the press releases report what happened. Show displayMarkdown directly in the chat answer.",
+        "Use for a National Council or Federal Council committee by name or code (for example Budgetausschuss " +
+        "or A-LF): officers, planned meetings, the decisions of recent meetings or of the meeting on a date " +
+        "with the parties in favor and against, press releases (Parlamentskorrespondenz) about the committee, " +
+        "and pending items. Committee meetings are not public; the press releases report what happened. Show " +
+        "displayMarkdown in the chat answer.",
       inputSchema: {
         committee: z
           .string()

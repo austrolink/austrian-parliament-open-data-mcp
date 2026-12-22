@@ -20,12 +20,12 @@ export function registerWebsiteSearchTool(server: McpServer): void {
     {
       title: "Search the Parliament website",
       description:
-        "Full-text search of parlament.gv.at, like the search box on the website: records, consultations and statements, " +
-        "plenary transcripts, press releases, news, and expert information. Use it first to find a record or page by words, " +
-        "for example a draft law and its number; then use the specific tools for details. Matching includes word forms; " +
-        "use match=phrase for an exact phrase. document_type takes codes such as AB (answer to an inquiry), AUB (committee " +
-        "report), BRH (Rechnungshof report), KOMMUSA (investigative committee communiqué), or MEG (ministerial draft). " +
-        "This website interface is not part of the documented Open Data offer.",
+        "Use first to find a record, consultation, statement, transcript page, press release, or expert " +
+        "publication by words, for example a draft law and its number; then use the specific tools for " +
+        "details. Full-text search like the search box on parlament.gv.at; it matches word forms, and " +
+        "match=phrase finds an exact phrase. document_type takes codes such as AB (answer to an inquiry), AUB " +
+        "(committee report), BRH (Court of Audit report), KOMMUSA (investigative committee communiqué), or " +
+        "MEG (ministerial draft). Not part of the documented Open Data offer.",
       inputSchema: {
         query: z.string().min(1).max(200).describe("Search words."),
         category: z

@@ -31,10 +31,10 @@ export function registerCountWordOccurrencesTool(server: McpServer): void {
     {
       title: "Count a word in plenary speeches",
       description:
-        "Count case-insensitive whole-word uses of one word in the speech transcripts of National Council or Federal Council " +
-        "members over up to 366 days. " +
-        "Returns totals per member and each matching speech with date, session, time, count, and transcript link. " +
-        "Transcript text only; no audio or video review.",
+        "Use to count how often members said one word in the plenary speeches of the National Council or " +
+        "Federal Council over up to 366 days (case-insensitive whole words). Returns totals per member and " +
+        "each matching speech with date, session, time, count, and transcript link. Transcript text only; no " +
+        "audio or video review.",
       inputSchema: {
         word: z
           .string()

@@ -14,8 +14,9 @@ export function registerVoteResultsTool(server: McpServer): void {
     {
       title: "Get parliamentary vote results",
       description:
-        "Get published vote outcomes and party positions for an official record path, such as a bill or committee report. " +
-        "Does not infer individual vote counts.",
+        "Use for the published vote outcomes and party positions of one record path, such as a bill or " +
+        "committee report. Does not infer individual vote counts. For the decisions of a period, use " +
+        "search_parliament_votes.",
       inputSchema: {
         path: z
           .string()

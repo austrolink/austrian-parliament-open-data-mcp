@@ -82,10 +82,10 @@ export function registerParticipationTool(server: McpServer): void {
     {
       title: "Search citizens' initiatives, petitions, and popular initiatives",
       description:
-        "List parliamentary citizens' initiatives (Bürgerinitiativen) and petitions with their online supports, " +
-        "statements, participations in the last 30 days, sponsor, and treatment status; or popular initiatives " +
-        "(Volksbegehren) with the valid entries and turnout that the Federal Electoral Board found. Sort by supports, " +
-        "date, or trend. Show displayMarkdown directly in the chat answer.",
+        "Use for citizens' initiatives (Bürgerinitiativen), petitions, or popular initiatives " +
+        "(Volksbegehren): online supports, statements, participations in the last 30 days, sponsor, and " +
+        "status; for popular initiatives, the valid entries and turnout. Sort by supports, date, or trend. " +
+        "Show displayMarkdown in the chat answer.",
       inputSchema: {
         kind: z
           .enum([

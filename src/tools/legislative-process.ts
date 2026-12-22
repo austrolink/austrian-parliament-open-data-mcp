@@ -11,8 +11,9 @@ export function registerLegislativeProcessTool(server: McpServer): void {
     {
       title: "Get a legislative process",
       description:
-        "Get the dated phases and steps of a Parliament record, with committee steps, protocol passages, documents, " +
-        "and related records.",
+        "Use for the dated phases and steps of one record path: committee steps, protocol passages, " +
+        "documents, and related records. To follow a law to the Federal Law Gazette, use " +
+        "get_parliament_law_status.",
       inputSchema: {
         path: z
           .string()

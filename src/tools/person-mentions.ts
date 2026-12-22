@@ -28,10 +28,10 @@ export function registerPersonMentionsTool(server: McpServer): void {
     {
       title: "Find parliamentary references to a person",
       description:
-        "Find a member's surname, including compounds such as Gender-Steiner, in plenary speech transcripts of both chambers " +
-        "over up to 366 days. Use for nicknames, epithets, insults, or what other speakers call a person. Returns the " +
-        "surrounding text with speaker, session, date, and links. Candidate labels are evidence to assess, not proof of a " +
-        "nickname. Transcript text only; no audio or video review.",
+        "Use for nicknames, epithets, insults, or what other speakers call a member: finds the member's " +
+        "surname, including compounds such as Gender-Steiner, in plenary speech transcripts of both chambers " +
+        "over up to 366 days, with the surrounding text, speaker, session, date, and links. Candidate labels " +
+        "are evidence to assess, not proof of a nickname. Transcript text only; no audio or video review.",
       inputSchema: {
         person: z.string().min(2).max(100).describe("Member's name."),
         start_date: z.string().describe(START_DATE_TEXT),

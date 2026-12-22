@@ -45,10 +45,10 @@ export function registerContributionsTool(server: McpServer): void {
     {
       title: "Search parliamentary contributions",
       description:
-        "Search plenary session records of both chambers over up to ten years for speeches and other recorded contributions, " +
-        "by text and optionally by speaker and time of day. Optionally search transcript text (needs a speaker or a time range) " +
-        "and add nearby events with video links. Transcript links are checked for reachability. " +
-        "For calls to order (Ordnungsrufe), use search_parliament_calls_to_order. Video links are references only.",
+        "Use to find plenary speeches and other recorded contributions in both chambers over up to ten years " +
+        "by text, speaker, and time of day. Optionally search the transcript text (needs a speaker or a time " +
+        "range) and add nearby events with video links. Transcript links are checked. For calls to order " +
+        "(Ordnungsrufe), use search_parliament_calls_to_order. Video links are references only.",
       inputSchema: {
         query: z
           .string()

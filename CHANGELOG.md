@@ -16,6 +16,10 @@ All notable changes to this project are documented in this file. The format foll
   show the table at once in the chat, with a filter and sorting. The assistant then does not copy the table into its
   answer, and long tables reach the model without links. `PARLIAMENT_MCP_APP_VIEW=off` disables the view.
 
+### Changed
+
+- Each tool description starts with when to use the tool, so that assistants pick the right tool faster.
+
 ### Fixed
 
 - The table of the most-supported statements uses the `sender` and `public_only` filters of the statement list.

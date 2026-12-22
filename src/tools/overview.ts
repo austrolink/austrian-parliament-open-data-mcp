@@ -55,9 +55,10 @@ export function registerOverviewTool(server: McpServer): void {
     {
       title: "Get an overview of a week in Parliament",
       description:
-        "Overview of a period of up to 31 days (default: today and the next 6 days): plenary sessions, committee meetings " +
-        "with agenda links, enquêtes and events, review periods that end, new government bills and ministerial drafts, and " +
-        "press releases (Parlamentskorrespondenz). Show displayMarkdown directly in the chat answer.",
+        "Use for what happens in Parliament in a period of up to 31 days (default: today and the next 6 " +
+        "days): plenary sessions, committee meetings with agenda links, enquêtes and events, review periods " +
+        "that end, new government bills and ministerial drafts, and press releases (Parlamentskorrespondenz). " +
+        "Show displayMarkdown in the chat answer.",
       inputSchema: {
         start_date: z.string().optional().describe("First day (YYYY-MM-DD)."),
         end_date: z.string().optional().describe("Last day (YYYY-MM-DD)."),

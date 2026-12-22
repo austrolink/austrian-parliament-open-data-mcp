@@ -42,11 +42,11 @@ export function registerInvestigationsTool(server: McpServer): void {
     {
       title: "Get an investigative committee",
       description:
-        "Get an investigative committee (Untersuchungsausschuss) of the National Council by name words, for example " +
-        "Pilnacek, COFAG, or Ibiza: subject, chair, sittings, the persons questioned (Auskunftspersonen) with the " +
-        "published protocols, and press releases. Set quote to find a phrase in the hearing protocols of the " +
-        "committee. Without a name, the tool lists all investigative committees and shows the active one. Show " +
-        "displayMarkdown directly in the chat answer.",
+        "Use for an investigative committee (Untersuchungsausschuss) of the National Council by name words, " +
+        "for example Pilnacek, COFAG, or Ibiza: subject, chair, sittings, the persons questioned " +
+        "(Auskunftspersonen) with the published protocols, and press releases. Set quote to find a phrase in " +
+        "the hearing protocols. Without a name, lists all investigative committees and shows the active one. " +
+        "Show displayMarkdown in the chat answer.",
       inputSchema: {
         committee: z
           .string()

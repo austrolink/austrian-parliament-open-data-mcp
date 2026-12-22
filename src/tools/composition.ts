@@ -56,10 +56,11 @@ export function registerCompositionTool(server: McpServer): void {
     {
       title: "Get the composition of a chamber",
       description:
-        "Current composition of the National Council, the Federal Council, or the Federal Assembly (both chambers): seats " +
-        "by club and state, women and men, and the presidium. For the Federal Council, also seats by state and club and the " +
-        "state that holds the presidency. Set club or state, or include_members, to list the members with links. Set " +
-        "spokesperson_area to list the area spokespersons (Bereichssprecher) of the clubs, for example Bildung.",
+        "Use for the current composition of the National Council, the Federal Council, or the Federal " +
+        "Assembly: seats by club and state, women and men, the presidium, and for the Federal Council the " +
+        "state that holds the presidency. Set club, state, or include_members to list the members with links. " +
+        "Set spokesperson_area for the area spokespersons (Bereichssprecher) of the clubs, for example " +
+        "Bildung.",
       inputSchema: {
         chamber: z
           .enum(["national_council", "federal_council", "federal_assembly"])

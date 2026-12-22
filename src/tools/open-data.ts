@@ -147,15 +147,15 @@ export function registerOpenDataTool(server: McpServer): void {
     {
       title: "Search Parliament Open Data",
       description:
-        "Search a named Parliament Open Data dataset. Pick the dataset from the user's question; never ask the user for a filter ID. " +
-        "Filter dimensions: proceedings/applications THEMEN, NRBR, GP_CODE, DATUM_VON, VHG, DOKTYP, PAD_INTERN, INRNUM, SW, " +
-        "EUROVOC, FRAK_CODE; protocols NBVS, GP_CODE, DATUM; plenary_sessions NRBRBV, GP; people NAME, FUNKTION; " +
-        "press_correspondence STW, SACHB, THEMEN, JAHR; events GREMIUM, TERMINART, ORT, THEMEN, DATERANGE, FORMAT; " +
-        "committees GREMIUM, GP_CODE, AUS_ART, AKTIV. An unknown dimension returns the allowed list. " +
-        "Record datasets of list 101 always keep their record type. " +
-        "`query` only filters the returned rows; use `filters` to reduce large results. " +
-        "Date filters take [start, exclusive end]; one date means from that date on. " +
-        "For people, use search_parliament_people, not `parliamentarians`.",
+        "Use for a named Open Data dataset when no specific tool fits, for example lists of government bills, " +
+        "motions, petitions, protocols, events, or committees with official filters. Never ask the user for a " +
+        "filter ID. Filter dimensions: proceedings/applications THEMEN, NRBR, GP_CODE, DATUM_VON, VHG, " +
+        "DOKTYP, PAD_INTERN, INRNUM, SW, EUROVOC, FRAK_CODE; protocols NBVS, GP_CODE, DATUM; plenary_sessions " +
+        "NRBRBV, GP; people NAME, FUNKTION; press_correspondence STW, SACHB, THEMEN, JAHR; events GREMIUM, " +
+        "TERMINART, ORT, THEMEN, DATERANGE, FORMAT; committees GREMIUM, GP_CODE, AUS_ART, AKTIV. Record " +
+        "datasets keep their record type. `query` only filters the returned rows; use `filters` to reduce " +
+        "large results. Date filters take [start, exclusive end]; one date means from that date on. For " +
+        "people, use search_parliament_people, not `parliamentarians`.",
       inputSchema: {
         dataset: z
           .enum(

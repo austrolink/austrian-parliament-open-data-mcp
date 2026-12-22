@@ -157,11 +157,11 @@ export function registerLawStatusTool(server: McpServer): void {
     {
       title: "Get the status of a law",
       description:
-        "Follow a law from the ministerial draft and its review period to the government bill or motion, the " +
-        "committee report, the decisions of the National Council and the Federal Council, and the publication in the " +
-        "Federal Law Gazette (BGBl., from the RIS) with durations. Accepts a record path or citation (625 d.B., " +
-        "121/ME, 1007/A) or a gazette number (BGBl. I Nr. 91/2026). To find a record by words, use " +
-        "search_parliament_website first. Show displayMarkdown directly in the chat answer.",
+        "Use to follow a law from the ministerial draft and its review period to the government bill or " +
+        "motion, the committee report, the decisions of the National Council and the Federal Council, and the " +
+        "publication in the Federal Law Gazette (BGBl., from the RIS), with durations. Accepts a record path " +
+        "or citation (625 d.B., 121/ME, 1007/A) or a gazette number (BGBl. I Nr. 91/2026). To find a record " +
+        "by words, use search_parliament_website first. Show displayMarkdown in the chat answer.",
       inputSchema: {
         record: z
           .string()
