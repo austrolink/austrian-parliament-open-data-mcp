@@ -205,7 +205,8 @@ dokumentierten Filter. Die numerischen API-Kennungen bleiben intern.
 - `get_parliament_consultation_statements`: Listet alle Stellungnahmen zu einem Ministerialentwurf oder einem anderen
   Aktenstück mit Stellungnahmen. Die Antwort enthält die Anzahl öffentlicher, nicht öffentlicher und verspäteter
   Stellungnahmen sowie eine Markdown-Tabelle mit Nummer, Datum, Absender und Link in `displayMarkdown`. Wenn
-  Stellungnahmen Online-Unterstützungen haben, zeigt eine zweite Tabelle die fünf meistunterstützten.
+  Stellungnahmen Online-Unterstützungen haben, zeigt eine zweite Tabelle die fünf meistunterstützten. Die Filter
+  `sender` und `public_only` gelten für beide Tabellen.
 - `search_parliament_participation`: Listet Bürgerinitiativen und Petitionen mit Online-Unterstützungen,
   Stellungnahmen, Beteiligungen der letzten 30 Tage, Einbringer und Behandlungsstatus. Oder listet Volksbegehren mit
   gültigen Eintragungen und Beteiligung. Sortiert nach Unterstützungen, Datum oder Trend.

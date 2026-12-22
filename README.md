@@ -202,7 +202,7 @@ filters to the server. The numeric API identifiers remain internal.
 - `get_parliament_consultation_statements`: List all statements (Stellungnahmen) on a ministerial draft or another
   record with statements. The response gives the counts of public, non-public, and late statements, and a Markdown
   table with number, date, sender, and link in `displayMarkdown`. When statements have online supports, a second table
-  shows the five statements with the most supports.
+  shows the five statements with the most supports. The `sender` and `public_only` filters apply to both tables.
 - `search_parliament_participation`: List citizens' initiatives (Bürgerinitiativen) and petitions with their online
   supports, statements, participations in the last 30 days, sponsor, and treatment status. Or list popular
   initiatives (Volksbegehren) with the valid entries and the turnout. Sort by supports, date, or trend.

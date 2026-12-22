@@ -95,7 +95,8 @@ export function registerConsultationStatementsTool(server: McpServer): void {
         .filter(Boolean)
         .join(", ");
       const today = viennaDate();
-      const mostSupported = mostSupportedStatements(statements);
+      // Both tables show the statements that the filter selects.
+      const mostSupported = mostSupportedStatements(shown);
 
       return textResult({
         source: record.url,

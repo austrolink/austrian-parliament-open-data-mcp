@@ -1150,22 +1150,26 @@ test("consultation statements return counts, late statements, and a display tabl
           { label: "DATUM", feld_name: "DATUM" },
           { label: "Von", feld_name: "Von" },
           { label: "Nr", feld_name: "Nr" },
+          { label: "Unterstützungen" },
         ],
         rows: [
           [
             "31.10.2026",
             '<a href="/gegenstand/XXVIII/SNME/6870/" target="_blank">Österreichische Landarbeiterkammer (400/SN-137/ME)</a>',
             "400/SN-137/ME",
+            5,
           ],
           [
             "22.09.2026",
             "Nicht-öffentliche Stellungnahme (4/SN-137/ME)",
             "4/SN-137/ME",
+            0,
           ],
           [
             "21.09.2026",
             '<a href="/gegenstand/XXVIII/SNME/6202/" target="_blank">Rittler, Paul | Wien (1/SN-137/ME)</a>',
             "1/SN-137/ME",
+            70,
           ],
         ],
       })),
@@ -1211,13 +1215,22 @@ test("consultation statements return counts, late statements, and a display tabl
         lines[2] ?? "",
         /^Quelle: https:\/\/www\.parlament\.gv\.at\/gegenstand\/XXVIII\/ME\/137 \(Stand \d{2}\.\d{2}\.\d{4}\)$/u,
       );
-      assert.deepEqual(lines.slice(4), [
+      assert.deepEqual(lines.slice(4, 9), [
         "| Nr. | Datum | Absender | Link |",
         "|---|---|---|---|",
         `| 1/SN | 21.09.2026 | Rittler, Paul \\| Wien | ${ORIGIN}/gegenstand/XXVIII/SNME/6202/ |`,
         "| 4/SN | 22.09.2026 | Nicht-öffentliche Stellungnahme |  |",
         `| 400/SN | 31.10.2026 | Österreichische Landarbeiterkammer | ${ORIGIN}/gegenstand/XXVIII/SNME/6870/ |`,
       ]);
+      assert.deepEqual(
+        (result.mostSupported as Array<Record<string, unknown>>).map(
+          (statement) => [statement.number, statement.supports],
+        ),
+        [
+          ["1/SN", 70],
+          ["400/SN", 5],
+        ],
+      );
 
       const filtered = await callTool(
         client,
@@ -1229,6 +1242,14 @@ test("consultation statements return counts, late statements, and a display tabl
         },
       );
       assert.equal((filtered.statements as Record<string, unknown>).shown, 1);
+      // The most-supported table uses the same filter as the list.
+      assert.deepEqual(
+        (filtered.mostSupported as Array<Record<string, unknown>>).map(
+          (statement) => statement.number,
+        ),
+        ["400/SN"],
+      );
+      assert.doesNotMatch(String(filtered.displayMarkdown), /Rittler/u);
       assert.match(
         String(filtered.displayMarkdown),
         /Filter: nur öffentliche Stellungnahmen, Absender enthält „landarbeiter“/u,
