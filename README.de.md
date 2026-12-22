@@ -657,6 +657,10 @@ begrenzter Anfragen niedrig und bleibt unter dem Limit:
 - Protokolllinkprüfungen verwenden den Cache. Ein kürzlich gelesenes Protokolldokument gilt als erreichbar.
 - Ein clientseitiges Anfragelimit erlaubt zunächst eine Folge von 100 Filterlisten- und Aktenanfragen und danach
   14 solcher Anfragen pro Sekunde. Protokolldokumente und Linkprüfungen fallen nicht unter dieses Limit.
+- Scheitert eine Anfrage aus einem vorübergehenden Grund, sendet der Server sie bis zu zweimal erneut, nach etwa 0,5
+  und 1,5 Sekunden. Vorübergehende Gründe sind ein Verbindungsabbruch und HTTP 408, 429, 500, 502, 503 und 504.
+  Verlangt die Website mit `Retry-After` eine Wartezeit, wartet der Server bis zu 10 Sekunden. Andere Fehler,
+  Zeitüberschreitungen und abgebrochene Werkzeugaufrufe beenden die Anfrage sofort.
 - Jede Anfrage kennzeichnet den Server mit dem User-Agent `austrian-parliament-open-data-mcp/<version>` und der Projekt-URL.
 
 Die Cache-Dauer hängt vom Datum der Daten ab:

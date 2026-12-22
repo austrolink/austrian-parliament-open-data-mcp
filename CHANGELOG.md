@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- Requests that fail for a temporary reason (a lost connection or HTTP 408, 429, 500, 502, 503, or 504) are sent again
+  up to two times with a growing wait. The server follows a `Retry-After` header of up to 10 seconds.
+
 ## [1.0.0] - 2026-11-04
 
 ### Added

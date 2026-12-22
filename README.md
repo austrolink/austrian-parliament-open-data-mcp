@@ -612,6 +612,10 @@ stays below the limit:
 - Transcript link checks use the cache. A transcript document that the server read recently counts as reachable.
 - A client-side rate limit allows a burst of 100 filter-list and record requests and then 14 of these requests per
   second. Transcript documents and link checks are not part of this limit.
+- When a request fails for a temporary reason, the server sends it again up to two times, after approximately 0.5 and
+  1.5 seconds. Temporary reasons are a lost connection and HTTP 408, 429, 500, 502, 503, and 504. When the website
+  asks for a wait with `Retry-After`, the server waits up to 10 seconds. Other errors, timeouts, and cancelled tool
+  calls stop the request at once.
 - Each request identifies the server with the user agent `austrian-parliament-open-data-mcp/<version>` and the project URL.
 
 The cache lifetime depends on the date of the data:

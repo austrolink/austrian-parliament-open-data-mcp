@@ -10,6 +10,7 @@ import {
   responseCache,
 } from "../src/api/cache.js";
 import { configureRequestRateLimit } from "../src/api/rate-limit.js";
+import { configureRequestRetries } from "../src/api/retry.js";
 import { ElicitRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import type { ElicitResult } from "@modelcontextprotocol/sdk/types.js";
 import { registerParliamentPrompts } from "../src/prompts/index.js";
@@ -18,6 +19,7 @@ import { registerParliamentTools } from "../src/tools/index.js";
 
 configureResponseCache({ directory: undefined });
 configureRequestRateLimit(0);
+configureRequestRetries({ baseDelayMs: 0 });
 
 beforeEach(() => {
   responseCache.clearMemory();
@@ -154,6 +156,81 @@ const peopleDirectory = filterRoute(10400, () => ({
     ["Fürst Susanne, Dr.", "Abgeordnete zum Nationalrat", "/person/35518"],
   ],
 }));
+
+function connectionReset(): Promise<Response> {
+  return Promise.reject(
+    new TypeError("fetch failed", {
+      cause: Object.assign(new Error("socket hang up"), {
+        code: "ECONNRESET",
+      }),
+    }),
+  );
+}
+
+test("temporary failures of a request are retried", async () => {
+  let attempts = 0;
+  await withApi(
+    [
+      (request) => {
+        if (request.url.pathname !== "/Filter/api/filter/data/10400") {
+          return undefined;
+        }
+        attempts += 1;
+        if (attempts === 1) {
+          return new Response("Busy", {
+            status: 503,
+            headers: { "Retry-After": "0" },
+          });
+        }
+        return attempts === 2 ? connectionReset() : peopleDirectory(request);
+      },
+    ],
+    async (client) => {
+      const result = await callTool(client, "search_parliament_people", {
+        query: "Hammer",
+      });
+      assert.equal(attempts, 3);
+      assert.equal(result.returned, 1);
+    },
+  );
+});
+
+test("a request stops after the last attempt or a permanent error", async () => {
+  const statuses: number[] = [];
+  let status = 503;
+  await withApi(
+    [
+      (request) => {
+        if (request.url.pathname !== "/Filter/api/filter/data/10400") {
+          return undefined;
+        }
+        statuses.push(status);
+        return new Response("Error", { status });
+      },
+    ],
+    async (client) => {
+      const busy = await client.callTool({
+        name: "search_parliament_people",
+        arguments: { query: "Hammer" },
+      });
+      assert.equal(busy.isError, true);
+      assert.match(
+        (busy.content as Array<{ text: string }>)[0]?.text ?? "",
+        /HTTP 503/u,
+      );
+      assert.deepEqual(statuses, [503, 503, 503]);
+
+      statuses.length = 0;
+      status = 404;
+      const missing = await client.callTool({
+        name: "search_parliament_people",
+        arguments: { query: "Fürst" },
+      });
+      assert.equal(missing.isError, true);
+      assert.deepEqual(statuses, [404]);
+    },
+  );
+});
 
 const protocolIndex = filterRoute(211, () => ({
   count: 2,

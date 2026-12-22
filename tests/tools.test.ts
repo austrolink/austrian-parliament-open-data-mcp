@@ -181,8 +181,14 @@ import {
   requestRateLimiter,
   requestsPerSecondFromEnvironment,
 } from "../src/api/rate-limit.js";
+import {
+  configureRequestRetries,
+  isTransientNetworkError,
+  retryDelayMs,
+} from "../src/api/retry.js";
 
 configureResponseCache({ directory: undefined });
+configureRequestRetries({ baseDelayMs: 0 });
 
 beforeEach(() => {
   responseCache.clearMemory();
@@ -4623,4 +4629,62 @@ test("calendar dates reject impossible days", () => {
   assert.equal(isCalendarDate("2025-02-29"), false);
   assert.equal(isCalendarDate("2025-13-01"), false);
   assert.equal(isCalendarDate("2025-1-01"), false);
+});
+
+test("retry delays follow Retry-After and grow without it", () => {
+  configureRequestRetries({});
+  try {
+    const half = () => 0.5;
+    assert.equal(retryDelayMs(1, "2"), 2000);
+    assert.equal(
+      retryDelayMs(
+        1,
+        "Wed, 21 Oct 2026 07:28:05 GMT",
+        half,
+        Date.parse("Wed, 21 Oct 2026 07:28:00 GMT"),
+      ),
+      5000,
+    );
+    // A wait beyond ten seconds makes the request fail at once.
+    assert.equal(retryDelayMs(1, "60"), undefined);
+    assert.equal(retryDelayMs(1, null, half), 500);
+    assert.equal(retryDelayMs(2, null, half), 1500);
+    assert.equal(
+      retryDelayMs(1, null, () => 0),
+      400,
+    );
+    assert.equal(retryDelayMs(3, null, half), undefined);
+  } finally {
+    configureRequestRetries({ baseDelayMs: 0 });
+  }
+});
+
+test("only failed connections count as transient network errors", () => {
+  const coded = (code: string) =>
+    Object.assign(new Error(code), { code }) as Error;
+  assert.equal(
+    isTransientNetworkError(
+      new TypeError("fetch failed", { cause: coded("ECONNRESET") }),
+    ),
+    true,
+  );
+  assert.equal(
+    isTransientNetworkError(
+      new TypeError("fetch failed", {
+        cause: new AggregateError([coded("ECONNREFUSED")]),
+      }),
+    ),
+    true,
+  );
+  assert.equal(
+    isTransientNetworkError(
+      new TypeError("fetch failed", { cause: coded("ENOTFOUND") }),
+    ),
+    false,
+  );
+  assert.equal(
+    isTransientNetworkError(new DOMException("Timeout", "TimeoutError")),
+    false,
+  );
+  assert.equal(isTransientNetworkError(new TypeError("Invalid URL")), false);
 });

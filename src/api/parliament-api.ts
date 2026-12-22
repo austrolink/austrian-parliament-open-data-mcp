@@ -11,8 +11,13 @@ import {
   viennaDate,
 } from "./cache.js";
 import type { CacheEntry } from "./cache.js";
-import { requestRateLimiter } from "./rate-limit.js";
+import { requestRateLimiter, sleep } from "./rate-limit.js";
 import { currentAbortSignal } from "./request-context.js";
+import {
+  isRetryableStatus,
+  isTransientNetworkError,
+  retryDelayMs,
+} from "./retry.js";
 import { USER_AGENT } from "../package-info.js";
 
 export const PARLIAMENT_ORIGIN = "https://www.parlament.gv.at";
@@ -164,6 +169,39 @@ function storeResponse<T>(
   request.onStored?.(entry);
 }
 
+/**
+ * Fetches a URL and repeats the request after a temporary failure, such as a
+ * reset connection or HTTP 503. Each attempt has its own timeout and passes
+ * the rate limiter again. A cancelled tool call stops the waits at once.
+ */
+async function fetchWithRetry(
+  url: URL | string,
+  init: RequestInit,
+  timeoutMs: number,
+  rateLimited: boolean,
+): Promise<Response> {
+  for (let attempt = 1; ; attempt += 1) {
+    if (rateLimited) await requestRateLimiter.acquire(currentAbortSignal());
+    let delay: number | undefined;
+    try {
+      const response = await fetch(url, {
+        ...init,
+        signal: requestSignal(timeoutMs),
+      });
+      if (!isRetryableStatus(response.status)) return response;
+      delay = retryDelayMs(attempt, response.headers.get("retry-after"));
+      if (delay === undefined) return response;
+      await response.body?.cancel().catch(() => undefined);
+    } catch (error) {
+      delay = isTransientNetworkError(error)
+        ? retryDelayMs(attempt, null)
+        : undefined;
+      if (delay === undefined) throw error;
+    }
+    await sleep(delay, currentAbortSignal());
+  }
+}
+
 async function fetchIntoCache<T>(
   request: CachedRequest<T>,
   stale: CacheEntry | undefined,
@@ -176,14 +214,12 @@ async function fetchIntoCache<T>(
       headers.set("If-Modified-Since", stale.lastModified);
     }
   }
-  if (request.rateLimited === true) {
-    await requestRateLimiter.acquire(currentAbortSignal());
-  }
-  const response = await fetch(request.url, {
-    ...request.init,
-    headers,
-    signal: requestSignal(REQUEST_TIMEOUT_MS),
-  });
+  const response = await fetchWithRetry(
+    request.url,
+    { ...request.init, headers },
+    REQUEST_TIMEOUT_MS,
+    request.rateLimited === true,
+  );
 
   if (response.status === 304 && stale !== undefined) {
     await response.body?.cancel().catch(() => undefined);
@@ -617,15 +653,19 @@ async function checkOfficialLink(
   }
 
   try {
-    const response = await fetch(url, {
-      method: "GET",
-      headers: {
-        Accept: "text/html",
-        Range: "bytes=0-0",
-        "User-Agent": USER_AGENT,
+    const response = await fetchWithRetry(
+      url,
+      {
+        method: "GET",
+        headers: {
+          Accept: "text/html",
+          Range: "bytes=0-0",
+          "User-Agent": USER_AGENT,
+        },
       },
-      signal: requestSignal(LINK_CHECK_TIMEOUT_MS),
-    });
+      LINK_CHECK_TIMEOUT_MS,
+      false,
+    );
     await response.body?.cancel().catch(() => undefined);
     const result = {
       reachable: response.ok,
