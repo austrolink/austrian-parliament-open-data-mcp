@@ -5,13 +5,17 @@ import { transcriptTime, transcriptTopic } from "../domain/contributions.js";
 import { resolveParliamentPerson } from "../domain/people.js";
 import { getSessionTargets } from "../domain/sessions.js";
 import {
+  scanFailureFields,
   scanTranscripts,
   transcriptSelectionSummary,
 } from "../domain/transcript-scan.js";
-import { extractTranscriptPersonMention } from "../domain/transcripts.js";
+import {
+  excludeAttributedInterjections,
+  extractTranscriptPersonMention,
+} from "../domain/transcripts.js";
 import {
   END_DATE_TEXT,
-  MAX_TRANSCRIPT_REFERENCES,
+  MAX_TRANSCRIPT_DOCUMENTS,
   MEDIA_REVIEW_NOTE,
   START_DATE_TEXT,
 } from "../shared/constants.js";
@@ -57,10 +61,14 @@ export function registerPersonMentionsTool(server: McpServer): void {
         startDate: start_date,
         endDate: end_date,
         prefilter: { terms: person.surname },
-        maxReferences: MAX_TRANSCRIPT_REFERENCES,
+        // The person's own speeches name the person in the heading.
+        includeReference: (reference) => reference.personId !== person.personId,
+        maxDocuments: MAX_TRANSCRIPT_DOCUMENTS,
+        speechOnly: true,
         inspect: (reference, passage) => {
+          // Interjections are the words of other persons, not of the speaker.
           const mention = extractTranscriptPersonMention(
-            passage,
+            excludeAttributedInterjections(passage),
             person.surname,
           );
           if (mention === undefined) return undefined;
@@ -114,6 +122,7 @@ export function registerPersonMentionsTool(server: McpServer): void {
         speechTranscriptsChecked: scan.passagesRead,
         transcriptSelection: transcriptSelectionSummary(scan.selection),
         matchingSpeechPassages: citedMatches.length,
+        ...scanFailureFields(scan.failures),
         returned: Math.min(max_results, citedMatches.length),
         candidateLabels,
         interpretationNote:

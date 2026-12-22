@@ -20,7 +20,10 @@ import {
   extractSessionOtherContributions,
   uniqueSessionContributions,
 } from "../src/domain/contributions.js";
-import { searchParliamentPeople } from "../src/domain/people.js";
+import {
+  directorySurname,
+  searchParliamentPeople,
+} from "../src/domain/people.js";
 import {
   chooseSessions,
   extractPersonSpeechReferences,
@@ -2042,10 +2045,16 @@ test("transcript prefilter queries match whole words and skip unusual terms", ()
     query: "Remigration*",
     match: "all",
   });
+  // The website search finds nothing for a wildcard after a hyphen.
   assert.deepEqual(prefilterQuery("Meinl-Reisinger"), {
-    query: "Meinl-Reisinger*",
+    query: "Reisinger*",
     match: "all",
   });
+  assert.deepEqual(prefilterQuery("EU-Kommission"), {
+    query: "Kommission*",
+    match: "all",
+  });
+  assert.equal(prefilterQuery("A-1"), undefined);
   assert.deepEqual(prefilterQuery("Van der Bellen"), {
     query: "Van der Bellen",
     match: "phrase",
@@ -4907,4 +4916,82 @@ test("mapWithConcurrency starts no new items after a failure", async () => {
   );
   await new Promise((resolve) => setTimeout(resolve, 30));
   assert.equal(started, 8);
+});
+
+test("speech passages end before the presiding officer and skip the heading", () => {
+  const html =
+    "<html><body><p class=randnummer id=15>RN/15</p><p class=_RB>10.12</p>" +
+    "<p>Abgeordneter Thomas Spalt (FPÖ): Danke, Herr Präsident! " +
+    "(Beifall bei der FPÖ. – Abg. Wöginger [ÖVP]: Das passt – euch nicht! – Heiterkeit.) Danke.</p>" +
+    "<p class=_RE>10.16</p><p>Präsident Dr. Walter Rosenkranz: Als Nächste zu Wort gemeldet: " +
+    "Frau Abgeordnete Reiter.</p><p class=autorisierungsstatus>Die angezeigte Rede ist noch nicht autorisiert.</p>" +
+    "</body></html>";
+  const speech = createTranscriptPassageReader(html, { speechOnly: true })(
+    "15",
+  );
+  assert.equal(
+    speech,
+    "Danke, Herr Präsident! (Beifall bei der FPÖ. – Abg. Wöginger [ÖVP]: Das passt – euch nicht! – Heiterkeit.) Danke.",
+  );
+  assert.equal(
+    excludeAttributedInterjections(speech),
+    "Danke, Herr Präsident! (Beifall bei der FPÖ. – Heiterkeit.) Danke.",
+  );
+  assert.match(
+    createTranscriptPassageReader(html)("15"),
+    /Als Nächste zu Wort gemeldet/u,
+  );
+  assert.equal(extractTranscriptPersonMention(speech, "Reiter"), undefined);
+});
+
+test("an anchor at the end of a section reads the speech in the next section", () => {
+  const html =
+    "<div class=WordSection5><p>Präsidentin Doris Bures: Als Erster zu Wort gemeldet ist Herr Klubobmann Lugar. – Bitte.</p>" +
+    '<p class=RB><a name="RU_163806"><span style="display:none">&nbsp;</span></a></p></div>' +
+    "<div class=WordSection6><p class=RB>9.07</p>" +
+    "<p class=StandardRB>Abgeordneter Ing. Robert Lugar (STRONACH): Frau Präsidentin! Hohes Haus!</p>" +
+    "<p class=StandardRE>Das muss aufhören. (Beifall beim Team Stronach.)</p><p class=RE>9.17</p></div>" +
+    "<div class=WordSection7><p>Präsidentin Doris Bures: Zu Wort gemeldet ist Frau Staatssekretärin Duzdar.</p></div>";
+  assert.equal(
+    createTranscriptPassageReader(html)("RU_163806"),
+    "9.07 Abgeordneter Ing. Robert Lugar (STRONACH): Frau Präsidentin! Hohes Haus! Das muss aufhören. (Beifall beim Team Stronach.) 9.17",
+  );
+  assert.equal(
+    createTranscriptPassageReader(html, { speechOnly: true })("RU_163806"),
+    "Frau Präsidentin! Hohes Haus! Das muss aufhören. (Beifall beim Team Stronach.)",
+  );
+});
+
+test("person mentions match the case and all words of the surname", () => {
+  assert.equal(
+    extractTranscriptPersonMention(
+      "Die schwarz-blaue Regierung, schwarz auf weiß.",
+      "Schwarz",
+    ),
+    undefined,
+  );
+  assert.equal(
+    extractTranscriptPersonMention(
+      "Frau Abgeordnete von Künsberg Sarre hat recht, Frau von  Künsberg!",
+      "von Künsberg",
+    )?.occurrences,
+    2,
+  );
+});
+
+test("directory surnames keep their particles", () => {
+  assert.equal(directorySurname("Rosenkranz Walter, Dr."), "Rosenkranz");
+  assert.equal(
+    directorySurname("von Künsberg Sarre Martina, Mag."),
+    "von Künsberg",
+  );
+  assert.equal(
+    directorySurname("Van der Bellen Alexander, Dr."),
+    "Van der Bellen",
+  );
+  assert.equal(
+    directorySurname("Pracher-Hilander Katayun"),
+    "Pracher-Hilander",
+  );
+  assert.equal(directorySurname("von"), undefined);
 });

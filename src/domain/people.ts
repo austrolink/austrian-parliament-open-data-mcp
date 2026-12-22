@@ -150,6 +150,29 @@ export async function choosePersonCandidate(
   return candidates.find((candidate) => candidate.personId === choice);
 }
 
+/** Name particles that belong to the following part of a surname. */
+const SURNAME_PARTICLE = /^(?:von|van|der|den|de|di|da|zu|la|le)$/iu;
+
+/**
+ * The surname from a directory name such as "Rosenkranz Walter, Dr.". The
+ * directory puts the surname first. A surname with particles, such as
+ * "von Künsberg Sarre Martina" or "Van der Bellen Alexander", keeps the
+ * particles and the next word.
+ */
+export function directorySurname(name: string): string | undefined {
+  const words = (name.split(",", 1)[0] ?? "").trim().split(/\s+/u);
+  const parts: string[] = [];
+  for (const word of words) {
+    if (word === "") break;
+    parts.push(word);
+    if (!SURNAME_PARTICLE.test(word)) break;
+  }
+  const surname = parts.join(" ");
+  return surname === "" || SURNAME_PARTICLE.test(parts.at(-1) ?? "")
+    ? undefined
+    : surname;
+}
+
 export async function resolveParliamentPerson(
   query: string,
   options: { askUser?: boolean } = {},
@@ -172,8 +195,8 @@ export async function resolveParliamentPerson(
 
   const { personId } = match;
   const officialName = match.name;
-  const surname = officialName.split(",", 1)[0]?.trim().split(/\s+/u)[0];
-  if (surname === undefined || surname.length === 0) {
+  const surname = directorySurname(officialName);
+  if (surname === undefined) {
     throw new Error(
       "The Parliament people search returned a name without a searchable surname.",
     );

@@ -271,7 +271,7 @@ export function parseReactions(text: string): SpeechReactions {
 export async function getTurnTranscript(path: string): Promise<string> {
   const [documentPath = path, fragment] = path.split("#");
   const html = await getOfficialHtml(documentPath);
-  return createTranscriptPassageReader(html)(fragment);
+  return createTranscriptPassageReader(html, { speechOnly: true })(fragment);
 }
 
 export type SpecialDebateKind =

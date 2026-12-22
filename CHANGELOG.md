@@ -19,6 +19,13 @@ All notable changes to this project are documented in this file. The format foll
 ### Fixed
 
 - The table of the most-supported statements uses the `sender` and `public_only` filters of the statement list.
+- Word counts, person mentions, and debate reactions read only the words of the speaker: not the presiding officer
+  after the speech, the page headers, or the quoted words of other persons, also when a note combines applause and a
+  quote. Older full protocols no longer give the presiding officer's words instead of the speech.
+- Person mentions leave out the person's own speeches, match the case of the surname, and keep particles such as
+  "von". Hyphenated names and words, such as "Pracher-Hilander", are found again.
+- The website-search preselection no longer skips full protocols that the search does not find, and a failed record
+  or passage no longer fails a whole word count; the result reports it.
 
 ## [1.0.0] - 2026-11-04
 

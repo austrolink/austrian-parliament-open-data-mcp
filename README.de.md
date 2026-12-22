@@ -593,25 +593,35 @@ belegt nicht, wer einen Begriff zuerst verwendet hat.
 
 ### Protokolle und Wortzählung
 
-Die Suche nach Personenerwähnungen findet den Nachnamen des Mitglieds einschließlich zusammengesetzter Formen.
-Behandle den zurückgegebenen Text als Beleg, den du prüfen musst. Er beweist weder, dass eine Wendung ein Spitzname
-ist, noch, dass die sprechende Person sie als solchen gemeint hat. Die verfügbaren Ausschussdaten enthalten keine
-zuverlässigen Protokolle einzelner Wortmeldungen. Deshalb umfassen Suchen nach Spitznamen und Namensnennungen nur
-Plenarprotokolle.
+Die Suche nach Personenerwähnungen findet den Nachnamen in seiner Schreibweise einschließlich zusammengesetzter
+Formen. „schwarz-blau“ gilt daher nicht als Erwähnung eines Mitglieds namens Schwarz. Ein Nachname mit Partikeln wie
+„von Künsberg“ oder „Van der Bellen“ behält die Partikeln. Die Suche lässt die eigenen Reden der Person und die
+Zwischenrufe in Klammern aus, weil diese Worte anderer Personen sind. Behandle den zurückgegebenen Text als Beleg,
+den du prüfen musst. Er beweist weder, dass eine Wendung ein Spitzname ist, noch, dass die sprechende Person sie als
+solchen gemeint hat. Die verfügbaren Ausschussdaten enthalten keine zuverlässigen Protokolle einzelner Wortmeldungen.
+Deshalb umfassen Suchen nach Spitznamen und Namensnennungen nur Plenarprotokolle.
 
 Die Wortzählung sucht ohne Beachtung der Groß- und Kleinschreibung nach ganzen Wörtern in den offiziellen
-HTML-Protokollpassagen. Bei vollständigen Protokolldokumenten isoliert der Server den über die Protokollreferenz
-verknüpften Redeabschnitt, bevor er Wörter zählt. Im Protokoll markierte Zwischenrufe anderer Mitglieder zählt er
-nicht der Hauptperson zu.
+HTML-Protokollpassagen. Beide Suchen lesen nur die Worte der sprechenden Person: Die Passage beginnt nach der
+Überschrift mit Funktion und Name und endet vor der Endzeit der Rede. Die Worte der Vorsitzführung nach der Rede, die
+Seitenköpfe vollständiger Protokolle und zitierte Worte anderer Personen in den Anmerkungen in Klammern zählen nicht.
+Eine Anmerkung kann Beifall und ein Zitat verbinden, etwa „(Beifall bei der FPÖ. – Abg. Wöginger [ÖVP]: …)“; dann
+fällt nur das Zitat weg. In älteren vollständigen Protokollen kann der Link einer Rede auf das Ende des Abschnitts
+davor zeigen. Dann liest der Server den folgenden Abschnitt mit der Rede.
 
 Wortzählungen und Suchen nach Personenerwähnungen verwenden zuerst die Website-Suche, um Passagen mit dem Wort oder
 Nachnamen zu finden. Die Website-Suche findet auch andere Wortformen und Teile zusammengesetzter Wörter. Sie findet
-daher mehr Passagen als die Suche nach exakten Treffern. Der Server liest anschließend nur diese Passagen und
-gleicht den Text genau ab. Wegen möglicher Verzögerungen im Suchindex liest er alle Passagen der Sitzungen der
-letzten drei Tage. Fällt die Website-Suche aus, findet sie mehr als 3.000 Passagen oder kann sie den Suchbegriff
-nicht zuverlässig suchen, liest der Server alle Passagen des Zeitraums. Das Feld `transcriptSelection` zeigt die
-Methode an. Ein Vergleich mit einer vollständigen Suche ergab bei einer Wortzählung über ein Jahr dieselben
-Ergebnisse (54 statt 2.907 Anfragen) sowie bei zwei Suchen nach Personenerwähnungen.
+daher mehr Passagen als die Suche nach exakten Treffern. Bei einem Wort mit Bindestrich sucht sie den längsten Teil.
+Der Server liest anschließend nur diese Passagen und gleicht den Text genau ab. Diese Vorauswahl gilt für Sitzungen
+mit Dokumenten für einzelne Reden, die die Website-Suche zuverlässig indexiert. Vollständige Protokolle indexiert die
+Website-Suche seitenweise und teils mit einem anderen Datum. Deshalb liest der Server bei solchen Sitzungen das ganze
+Protokoll, also ein Dokument pro Sitzung. Wegen möglicher Verzögerungen im Suchindex liest er alle Passagen der
+Sitzungen der letzten drei Tage. Fällt die Website-Suche aus, findet sie mehr als 3.000 Passagen oder kann sie den
+Suchbegriff nicht zuverlässig suchen, liest der Server alle Passagen des Zeitraums. Das Feld `transcriptSelection`
+zeigt die Methode an. Ein Vergleich mit einer vollständigen Suche ergab für Wortzählungen in 2016, 2021 und 2026
+dieselben Ergebnisse; für Oktober und November 2026 las die Vorauswahl 2 statt 430 Passagen. Kann der Server eine
+Sitzungsakte oder Passage nicht lesen, enthält das Ergebnis `complete: false` und die Fehler, und die Zählung enthält
+diese Teile nicht.
 
 ### Links und Belege
 

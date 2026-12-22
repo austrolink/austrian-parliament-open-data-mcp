@@ -941,8 +941,9 @@ test("word counts read only the passages that the website search selects", async
         date_range: ["2026-04-30T22:00:00.000Z", "2026-05-31T21:59:59.999Z"],
       });
       const paths = requests.map((request) => request.url.pathname);
+      // Each record shows whether a sitting has single-speech documents.
       assert.ok(paths.includes("/gegenstand/XXVIII/NRSITZ/77"));
-      assert.ok(!paths.includes("/gegenstand/XXVIII/NRSITZ/79"));
+      assert.ok(paths.includes("/gegenstand/XXVIII/NRSITZ/79"));
       assert.ok(
         !paths.includes(
           "/dokument/XXVIII/NRSITZ/77/A_-_12_40_00_00960002.html",
@@ -950,7 +951,7 @@ test("word counts read only the passages that the website search selects", async
       );
       assert.equal(result.totalOccurrences, 2);
       assert.equal(result.sessionsInRange, 2);
-      assert.equal(result.sessionsLoaded, 1);
+      assert.equal(result.sessionsLoaded, 2);
       assert.equal(result.speechTranscriptsChecked, 1);
       const selection = result.transcriptSelection as Record<string, unknown>;
       assert.equal(selection.method, "website_search");
@@ -958,6 +959,85 @@ test("word counts read only the passages that the website search selects", async
       const [speaker] = result.speakers as Array<Record<string, unknown>>;
       assert.equal(speaker?.personId, "65219");
       assert.equal(speaker?.count, 2);
+    },
+  );
+});
+
+test("word counts read full protocols that the website search does not find", async () => {
+  await withApi(
+    [
+      peopleDirectory,
+      protocolIndex,
+      prefilterSession77,
+      recordRoute("/gegenstand/XXVIII/NRSITZ/79", {
+        content: {
+          zitation: "79/NRSITZ",
+          einlangen: "2026-05-21T00:00:00",
+          stages: [
+            {
+              date: "21.05.2026",
+              reden: {
+                data: {
+                  rows: [
+                    [
+                      '<a href="/person/35518">Dr. Susanne Fürst (F)</a>',
+                      "Contra",
+                      [
+                        {
+                          title:
+                            "13:00:00 - Susanne Fürst (FPÖ) - TOP 1 (RN/7)",
+                          url: "/dokument/XXVIII/NRSITZ/79/fnameorig_1790000.html#RU_7",
+                        },
+                      ],
+                      null,
+                    ],
+                  ],
+                },
+              },
+            },
+          ],
+        },
+      }),
+      documentRoute(
+        "/dokument/XXVIII/NRSITZ/79/fnameorig_1790000.html",
+        '<div class=WordSection1><p class=RB><a name="RU_7"></a>13.00</p>' +
+          "<p class=StandardRB>Abgeordnete Dr. Susanne Fürst (FPÖ): Remigration ist unser Ziel.</p>" +
+          "<p class=RE>13.05</p><p>Präsident: Remigration ist kein Wort des Vorsitzes.</p></div>",
+      ),
+      hammerPassage,
+      websiteSearchRoute(() =>
+        json({
+          count: 1,
+          rows: [
+            {
+              link: "/dokument/XXVIII/NRSITZ/77/A_-_12_27_13_00960001.html",
+              datetime: "2026-05-19T22:00:00.000Z",
+            },
+          ],
+        }),
+      ),
+    ],
+    async (client) => {
+      const result = await callTool(
+        client,
+        "count_parliament_speech_word_occurrences",
+        {
+          word: "Remigration",
+          start_date: "2026-05-01",
+          end_date: "2026-05-31",
+        },
+      );
+      assert.equal(result.speechTranscriptsChecked, 2);
+      assert.deepEqual(
+        (result.speakers as Array<Record<string, unknown>>).map((speaker) => [
+          speaker.personId,
+          speaker.count,
+        ]),
+        [
+          ["65219", 2],
+          ["35518", 1],
+        ],
+      );
     },
   );
 });
@@ -1038,9 +1118,10 @@ test("person mentions search both chambers and return compact matches", async ()
       assert.equal(searchRequest?.body?.["s.sm.query"], "Hammer*");
       assert.equal(searchRequest?.body?.gremium, undefined);
       const matches = result.matches as Array<Record<string, unknown>>;
+      // Hammer's own speech names him only in its heading.
       assert.deepEqual(
         matches.map((match) => match.speaker),
-        ["Dr. Susanne Fürst (F)", "Mag. Lukas Hammer (G)"],
+        ["Dr. Susanne Fürst (F)"],
       );
       const [fuerst] = matches;
       assert.equal(fuerst?.topic, "TOP 2 Bericht");

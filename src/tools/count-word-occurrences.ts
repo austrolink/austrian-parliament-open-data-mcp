@@ -8,6 +8,7 @@ import {
 } from "../domain/people.js";
 import { getSessionTargets } from "../domain/sessions.js";
 import {
+  scanFailureFields,
   scanTranscripts,
   transcriptSelectionSummary,
 } from "../domain/transcript-scan.js";
@@ -17,7 +18,7 @@ import {
 } from "../domain/transcripts.js";
 import {
   END_DATE_TEXT,
-  MAX_TRANSCRIPT_REFERENCES,
+  MAX_TRANSCRIPT_DOCUMENTS,
   MEDIA_REVIEW_NOTE,
   START_DATE_TEXT,
 } from "../shared/constants.js";
@@ -73,7 +74,8 @@ export function registerCountWordOccurrencesTool(server: McpServer): void {
         endDate: end_date,
         prefilter: { terms: word, chamber },
         includeReference: (reference) => memberIds.has(reference.personId),
-        maxReferences: MAX_TRANSCRIPT_REFERENCES,
+        maxDocuments: MAX_TRANSCRIPT_DOCUMENTS,
+        speechOnly: true,
         inspect: (reference, passage) => {
           const count = countWordOccurrences(
             excludeAttributedInterjections(passage),
@@ -153,6 +155,7 @@ export function registerCountWordOccurrencesTool(server: McpServer): void {
           0,
         ),
         speakersWithMatches: rankedSpeakers.length,
+        ...scanFailureFields(scan.failures),
         returnedSpeakers: Math.min(max_results, rankedSpeakers.length),
         mediaReviewStatus: "not reviewed",
         mediaReviewNote: MEDIA_REVIEW_NOTE,

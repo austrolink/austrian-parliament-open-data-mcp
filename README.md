@@ -555,23 +555,33 @@ text of scanned documents, which can contain recognition errors. An early hit do
 
 ### Transcripts and word counts
 
-Person mention searches look for the member's surname, including compound forms. Treat returned text as evidence to
-assess, not proof that a phrase is a nickname or that a speaker intended it as one. The available committee data does
-not provide reliable individual speech transcripts, so nickname and name-mention searches cover plenary speech
-transcripts only.
+Person mention searches look for the member's surname as written, including compound forms, so "schwarz-blau" does
+not count as a mention of a member named Schwarz. A surname with particles, such as "von Künsberg" or "Van der
+Bellen", keeps the particles. The search leaves out the person's own speeches and the interjections in brackets,
+which are the words of other persons. Treat returned text as evidence to assess, not proof that a phrase is a
+nickname or that a speaker intended it as one. The available committee data does not provide reliable individual
+speech transcripts, so nickname and name-mention searches cover plenary speech transcripts only.
 
-Word counts use case-insensitive whole-word matches in the official HTML transcript passages. For full-protocol
-documents, the server isolates the speech section linked by the transcript reference before it counts words. It does
-not attribute transcript-marked interjections by other members to the main speaker.
+Word counts use case-insensitive whole-word matches in the official HTML transcript passages. Both searches read only
+the words of the speaker: the passage starts after the heading with the role and name and ends before the end time of
+the speech. The words of the presiding officer after the speech, the page headers of full protocols, and the quoted
+words of other persons in the notes in brackets do not count. A note can combine applause and a quote, as in "(Beifall
+bei der FPÖ. – Abg. Wöginger [ÖVP]: …)"; then only the quote is left out. In older full protocols, the link of a
+speech can point to the end of the section before it. Then the server reads the following section, which has the
+speech.
 
 Word counts and person-mention searches first use the website search to find the passages that contain the word or
 the surname. The website search also finds other forms of the word and parts of hyphenated compounds, so it finds a
-superset of the passages with exact matches. The server then reads only these passages and matches the text exactly.
+superset of the passages with exact matches. For a hyphenated word, it searches the longest part. The server then
+reads only these passages and matches the text exactly. This preselection applies to sittings with single-speech
+documents, which the website search indexes reliably. The website search indexes full protocols by page and sometimes
+with another date, so the server reads the full protocol of each such sitting; this is one document for each sitting.
 It reads all passages of the sittings of the last three days, because the search index can lag behind new
 transcripts. If the website search fails, finds more than 3,000 passages, or cannot search the term reliably, the
 server reads every passage in the range. The field `transcriptSelection` shows the method. A comparison with the full
-scan gave identical results for a one-year word count (54 instead of 2,907 requests) and for two person-mention
-searches.
+scan gave identical results for word counts in 2016, 2021, and 2026; for October and November 2026, the preselection
+read 2 instead of 430 passages. If a sitting record or a passage cannot be read, the result has `complete: false` and
+lists the failures, and the counts do not include them.
 
 ### Links and evidence
 

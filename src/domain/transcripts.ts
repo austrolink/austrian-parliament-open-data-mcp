@@ -205,6 +205,11 @@ export function stripTranscriptHtml(html: string): string {
       .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/giu, " ")
       .replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/giu, " ")
       .replace(/<head\b[^>]*>[\s\S]*?<\/head\s*>/giu, " ")
+      // Page headers of full protocols, such as "Nationalrat, XXVII.GP".
+      .replace(
+        /<span\b[^>]*\bclass\s*=\s*["']?threecol\b[^>]*>[\s\S]*?<\/span\s*>/giu,
+        " ",
+      )
       .replace(
         /<(?:nav|header|footer)\b[^>]*>[\s\S]*?<\/(?:nav|header|footer)\s*>/giu,
         " ",
@@ -220,12 +225,34 @@ export function stripTranscriptHtml(html: string): string {
 }
 
 /**
+ * The paragraph with the end time of a speech ("RE" in full protocols,
+ * "_RE" in single speeches). "StandardRE" is the last paragraph of the
+ * speech text.
+ */
+const SPEECH_END_MARKER =
+  /<p\b[^>]*\bclass\s*=\s*(?:"_?RE"|'_?RE'|_?RE(?=[\s>]))[^>]*>/giu;
+
+/** The number, the start time, and the role and name before the speech. */
+const SPEECH_HEADING =
+  /^(?:RN\/\d+\s+)?(?:\d{1,2}\.\d{2}(?:\.\d{2})?\s+)?(?:(?:Erste|Zweite|Dritte)[rn]?\s+)?(?:Abgeordnete[rn]?|Bundesr(?:at|ätin)|Mitglied des \p{L}+|Bundesminister(?:in)?|Staatssekretär(?:in)?|Bundeskanzler(?:in)?|Vizekanzler(?:in)?|(?:Vize)?[Pp]räsident(?:in)?|Berichterstatter(?:in)?|Volksanw(?:alt|ältin))\b[^:]{0,200}:\s*/u;
+
+export interface TranscriptPassageOptions {
+  /**
+   * Only the words of the speaker: the passage ends before the end time of
+   * the speech, so the presiding officer's next words and the notes about
+   * the authorization are not part of it, and it has no heading.
+   */
+  speechOnly?: boolean;
+}
+
+/**
  * Indexes anchors and speech sections once per document. Full protocols
  * contain more than a hundred speeches, so per-passage scans of the whole
  * document would dominate cached searches.
  */
 export function createTranscriptPassageReader(
   html: string,
+  options: TranscriptPassageOptions = {},
 ): (fragment: string | undefined) => string {
   let anchors: Map<string, { index: number; length: number }> | undefined;
   let sectionStarts: number[] | undefined;
@@ -249,7 +276,7 @@ export function createTranscriptPassageReader(
     return anchors.get(fragment.toLowerCase());
   };
 
-  const sectionStartBefore = (index: number): number => {
+  const indexedSectionStarts = (): number[] => {
     if (sectionStarts === undefined) {
       sectionStarts = [];
       const sectionOpening =
@@ -259,12 +286,17 @@ export function createTranscriptPassageReader(
         sectionStarts.push(match.index);
       }
     }
+    return sectionStarts;
+  };
+
+  const sectionStartBefore = (index: number): number => {
+    const starts = indexedSectionStarts();
     let low = 0;
-    let high = sectionStarts.length - 1;
+    let high = starts.length - 1;
     let found = -1;
     while (low <= high) {
       const middle = (low + high) >> 1;
-      const start = sectionStarts[middle] ?? Number.POSITIVE_INFINITY;
+      const start = starts[middle] ?? Number.POSITIVE_INFINITY;
       if (start < index) {
         found = start;
         low = middle + 1;
@@ -273,6 +305,25 @@ export function createTranscriptPassageReader(
       }
     }
     return found;
+  };
+
+  const sectionStartFrom = (index: number): number | undefined =>
+    indexedSectionStarts().find((start) => start >= index);
+
+  /** Ends the passage before the end time of the speech. */
+  const speechEnd = (start: number, end: number): number => {
+    if (options.speechOnly !== true) return end;
+    const marker = new RegExp(SPEECH_END_MARKER.source, "giu");
+    marker.lastIndex = start;
+    const match = marker.exec(html);
+    return match !== null && match.index < end ? match.index : end;
+  };
+
+  const passageText = (start: number, end: number): string => {
+    const text = stripTranscriptHtml(html.slice(start, speechEnd(start, end)));
+    return options.speechOnly === true
+      ? text.replace(SPEECH_HEADING, "")
+      : text;
   };
 
   const sectionEndAfter = (sectionStart: number): number => {
@@ -326,19 +377,33 @@ export function createTranscriptPassageReader(
           break;
         }
       }
-      return stripTranscriptHtml(
-        html.slice(
-          tagStart < 0 ? anchor.index : tagStart,
-          nextSpeech?.index ?? html.length,
-        ),
+      return passageText(
+        tagStart < 0 ? anchor.index : tagStart,
+        nextSpeech?.index ?? html.length,
       );
     }
 
-    const sectionEnd = sectionEndAfter(sectionStart);
-    if (sectionEnd < 0) {
+    let start = sectionStart;
+    let end = sectionEndAfter(sectionStart);
+    if (end < 0) {
       throw new Error("The transcript speech section could not be isolated.");
     }
-    return stripTranscriptHtml(html.slice(sectionStart, sectionEnd));
+    // Older full protocols put the anchor of a speech at the end of the
+    // section before it, which holds the words of the presiding officer.
+    const anchorTagEnd = html.indexOf(">", anchor.index + anchor.length);
+    if (
+      anchorTagEnd > 0 &&
+      anchorTagEnd < end &&
+      stripTranscriptHtml(html.slice(anchorTagEnd + 1, end)) === ""
+    ) {
+      const next = sectionStartFrom(end);
+      const nextEnd = next === undefined ? -1 : sectionEndAfter(next);
+      if (next !== undefined && nextEnd > next) {
+        start = next;
+        end = nextEnd;
+      }
+    }
+    return passageText(start, end);
   };
 
   return (fragment) => {
@@ -367,10 +432,14 @@ export function extractTranscriptPersonMention(
 ):
   | { occurrences: number; excerpt: string; candidateLabels: string[] }
   | undefined {
-  const escapedSurname = surname.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+  // Case matters: "schwarz-blau" does not mention a member named Schwarz.
+  const escapedSurname = surname
+    .trim()
+    .replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")
+    .replace(/\s+/gu, "\\s+");
   const surnamePattern = new RegExp(
     `(?<![\\p{L}\\p{N}_])${escapedSurname}(?![\\p{L}\\p{N}_])`,
-    "giu",
+    "gu",
   );
   let firstIndex = -1;
   let occurrences = 0;
@@ -403,11 +472,36 @@ export function extractTranscriptPersonMention(
   return { occurrences, excerpt, candidateLabels };
 }
 
+/** A part of a note that quotes someone: "Abg. Hörl [ÖVP]: Das stimmt nicht!" */
+const ATTRIBUTED_NOTE_PART =
+  /^(?:(?:Zwischenrufe?|Zurufe?|Rufe?)\b[^:]*|(?:Abg\.|Abgeordnete[rn]?|Bundesr(?:at|ätin)|Bundesminister(?:in)?|Staatssekretär(?:in)?|Bundeskanzler(?:in)?|Vizekanzler(?:in)?)\s[^:]*):/u;
+/** The start of a new part of a note, such as applause after a quote. */
+const NOTE_PART_START =
+  /^(?:Beifall|Heiterkeit|Zwischenrufe?|Zurufe?|Rufe?|Abg\.|Abgeordnete|Bundesr|Präsident|Unruhe|Lebhafte|Anhaltende|Allgemeine|Ironische|Der Redner|Die Rednerin|Bundesminister|Staatssekretär|Bundeskanzler|Vizekanzler)/u;
+
+/**
+ * Removes the words of other persons from the notes in brackets. A note can
+ * combine parts, such as "(Beifall bei der FPÖ. – Abg. Wöginger [ÖVP]: …)".
+ * A quote can contain dashes, so parts after a quote count as the quote
+ * until a part starts like a new note.
+ */
 export function excludeAttributedInterjections(text: string): string {
-  return text.replace(
-    /\(\s*(?:(?:Zwischenruf|Zuruf)\s+(?:des|der)\s+)?(?:Abg\.|Abgeordnete?r|Bundesrat)\s+[^():]+:\s*[^()]*\)/giu,
-    " ",
-  );
+  return text.replace(/\(([^()]*)\)/gu, (note, inner: string) => {
+    const parts = inner.split(/\s+[–—-]\s+/u);
+    let inQuote = false;
+    const kept = parts.filter((part) => {
+      const trimmed = part.trim();
+      if (ATTRIBUTED_NOTE_PART.test(trimmed)) {
+        inQuote = true;
+        return false;
+      }
+      if (inQuote && !NOTE_PART_START.test(trimmed)) return false;
+      inQuote = false;
+      return true;
+    });
+    if (kept.length === parts.length) return note;
+    return kept.length === 0 ? " " : `(${kept.join(" – ")})`;
+  });
 }
 
 export function countWordOccurrences(text: string, word: string): number {

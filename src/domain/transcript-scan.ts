@@ -1,5 +1,9 @@
 import { addDays, viennaDate } from "../api/cache.js";
-import { getJsonRecord, getOfficialHtml } from "../api/parliament-api.js";
+import {
+  getJsonRecord,
+  getOfficialHtml,
+  toOfficialUrl,
+} from "../api/parliament-api.js";
 import { throwIfCancelled } from "../api/request-context.js";
 import {
   MAX_TRANSCRIPT_RESPONSE_BYTES,
@@ -36,8 +40,17 @@ export interface TranscriptScanOptions<T> {
   endDate: string;
   prefilter?: TranscriptPrefilter;
   includeReference?: (reference: TranscriptReference) => boolean;
-  maxReferences: number;
+  /** The scan reads at most this many transcript documents. */
+  maxDocuments: number;
+  /** Read only the words of the speakers; see TranscriptPassageOptions. */
+  speechOnly?: boolean;
   inspect: (reference: TranscriptReference, passage: string) => T | undefined;
+}
+
+/** A sitting record or transcript passage that the scan could not read. */
+export interface TranscriptScanFailure {
+  url: string;
+  error: string;
 }
 
 export interface TranscriptSelection {
@@ -53,12 +66,16 @@ export interface TranscriptScanResult<T> {
   sessionsLoaded: number;
   passagesRead: number;
   selection: TranscriptSelection;
+  /** Records and passages that failed; the results do not include them. */
+  failures: TranscriptScanFailure[];
 }
 
 /**
  * Builds a website search query that finds every passage in which the
  * terms occur as whole words. A trailing wildcard also finds suffixed
- * forms such as genitives. Unusual terms return undefined.
+ * forms such as genitives. The search splits words at hyphens and finds
+ * nothing for a wildcard after a hyphenated word, so it searches the
+ * longest part of such a word. Unusual terms return undefined.
  */
 export function prefilterQuery(
   terms: string,
@@ -72,9 +89,15 @@ export function prefilterQuery(
   ) {
     return undefined;
   }
-  return words.length === 1
-    ? { query: `${words[0]}*`, match: "all" }
-    : { query: words.join(" "), match: "phrase" };
+  if (words.length > 1) return { query: words.join(" "), match: "phrase" };
+  const parts = (words[0] ?? "").split(/[-'’]/u);
+  const longest = parts.reduce(
+    (best, part) => (part.length > best.length ? part : best),
+    "",
+  );
+  return longest.length < 3
+    ? undefined
+    : { query: `${longest}*`, match: "all" };
 }
 
 function documentSessionKey(path: string): string | undefined {
@@ -137,18 +160,37 @@ async function findPassagesWithTerms(
   }
 }
 
+/**
+ * The website search indexes each single speech, so its hits select the
+ * passages of sittings that have single-speech documents. It indexes full
+ * protocols by page and sometimes with another date, so a full protocol
+ * without hits can still contain the terms; the scan reads all of it.
+ */
 function selectSessionReferences(
   references: TranscriptReference[],
-  hitPaths: Set<string>,
+  hitPaths: Set<string> | undefined,
 ): TranscriptReference[] {
-  // Older protocols can use other document files than the search index.
-  // Then the hits cannot select passages, so the whole sitting is read.
-  const comparable =
-    [...hitPaths].every((path) => PASSAGE_DOCUMENT.test(path)) &&
-    references.some((reference) => PASSAGE_DOCUMENT.test(reference.path));
-  return comparable
-    ? references.filter((reference) => hitPaths.has(reference.path))
-    : references;
+  if (!references.every((reference) => PASSAGE_DOCUMENT.test(reference.path))) {
+    return references;
+  }
+  return hitPaths === undefined
+    ? []
+    : references.filter((reference) => hitPaths.has(reference.path));
+}
+
+/** Result fields that report the records and passages that failed. */
+export function scanFailureFields(
+  failures: TranscriptScanFailure[],
+): Record<string, unknown> {
+  return failures.length === 0
+    ? {}
+    : {
+        complete: false,
+        failedReads: failures.length,
+        failures: failures.slice(0, 10),
+        failureNote:
+          "Some sitting records or transcript passages could not be read. The results do not include them, so the counts can be too low.",
+      };
 }
 
 export function transcriptSelectionSummary(
@@ -158,7 +200,7 @@ export function transcriptSelectionSummary(
     ...selection,
     explanation:
       selection.method === "website_search"
-        ? "The website search selected the passages that contain the term or a related word form. The server read these passages and all passages of the last three days, and matched the text exactly."
+        ? "The website search selected the single-speech passages that contain the term or a related word form. The server read these passages, all passages of the last three days, and the full protocols of older sittings, which the website search does not index reliably. It matched the text exactly."
         : "The server read every speech passage of the sittings in the range.",
   };
 }
@@ -187,26 +229,39 @@ export async function scanTranscripts<T>(
   const keyOf = (target: SessionTarget) =>
     sessionKey(target.path) ?? target.path;
   const isRecent = (target: SessionTarget) => target.date >= recentFrom;
-  const targets =
-    hitsBySession === undefined
-      ? options.sessionTargets
-      : options.sessionTargets.filter(
-          (target) => isRecent(target) || hitsBySession.has(keyOf(target)),
-        );
+  // Each record shows whether the sitting has single-speech documents.
+  const targets = options.sessionTargets;
+
+  const failures: TranscriptScanFailure[] = [];
+  const failed = (url: string, error: unknown): void => {
+    throwIfCancelled();
+    failures.push({
+      url,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  };
 
   const referenceGroups = await mapWithConcurrency(
     targets,
     SESSION_DETAIL_CONCURRENCY,
     async (target) => {
-      const references = extractSessionTranscriptReferences(
-        await getJsonRecord(target.path, { referenceDate: target.date }),
-        target.url,
-      );
-      const hitPaths = hitsBySession?.get(keyOf(target));
+      let record: Record<string, unknown>;
+      try {
+        record = await getJsonRecord(target.path, {
+          referenceDate: target.date,
+        });
+      } catch (error) {
+        failed(target.url, error);
+        return [];
+      }
+      const references = extractSessionTranscriptReferences(record, target.url);
       const selected =
-        hitPaths === undefined || isRecent(target)
+        hitsBySession === undefined || isRecent(target)
           ? references
-          : selectSessionReferences(references, hitPaths);
+          : selectSessionReferences(
+              references,
+              hitsBySession.get(keyOf(target)),
+            );
       return options.includeReference === undefined
         ? selected
         : selected.filter(options.includeReference);
@@ -219,9 +274,12 @@ export async function scanTranscripts<T>(
     const key = `${reference.personId}\u0000${reference.path}\u0000${reference.fragment ?? ""}`;
     uniqueReferences.set(key, reference);
   }
-  if (uniqueReferences.size > options.maxReferences) {
+  const documents = new Set(
+    [...uniqueReferences.values()].map((reference) => reference.path),
+  );
+  if (documents.size > options.maxDocuments) {
     throw new Error(
-      `This date range contains more than ${options.maxReferences} speech references. Narrow the date range and try again.`,
+      `This date range needs more than ${options.maxDocuments} transcript documents. Narrow the date range and try again.`,
     );
   }
 
@@ -229,13 +287,32 @@ export async function scanTranscripts<T>(
     groupByKey([...uniqueReferences.values()], (reference) => reference.path),
     TRANSCRIPT_CONCURRENCY,
     async ({ key: path, items }) => {
-      const html = await getOfficialHtml(path, MAX_TRANSCRIPT_RESPONSE_BYTES, {
-        referenceDate: items[0]?.date,
+      const documentUrl = toOfficialUrl(path) ?? path;
+      let html: string;
+      try {
+        html = await getOfficialHtml(path, MAX_TRANSCRIPT_RESPONSE_BYTES, {
+          referenceDate: items[0]?.date,
+        });
+      } catch (error) {
+        failed(documentUrl, error);
+        return [];
+      }
+      const passages = createTranscriptPassageReader(html, {
+        speechOnly: options.speechOnly === true,
       });
-      const passages = createTranscriptPassageReader(html);
-      return items.map((reference) =>
-        options.inspect(reference, passages(reference.fragment)),
-      );
+      return items.map((reference) => {
+        try {
+          return options.inspect(reference, passages(reference.fragment));
+        } catch (error) {
+          failed(
+            reference.fragment === undefined
+              ? documentUrl
+              : `${documentUrl}#${reference.fragment}`,
+            error,
+          );
+          return undefined;
+        }
+      });
     },
     "Transcripts",
   );
@@ -246,6 +323,7 @@ export async function scanTranscripts<T>(
       .filter((result): result is T => result !== undefined),
     sessionsLoaded: targets.length,
     passagesRead: uniqueReferences.size,
+    failures,
     selection:
       hitsBySession === undefined
         ? {
