@@ -698,6 +698,7 @@ the general terms of use of the Parliament website. The license of this project 
 npm ci              # install dependencies and build
 npm run dev         # run the server from the TypeScript sources
 npm run check       # lint, Markdown lint, format check, type check, and tests
+npm run test:live   # check the live interfaces of the Parliament website and the RIS
 npm run build       # compile to dist/
 npm run format      # format all files
 ```
@@ -712,9 +713,13 @@ The code has this structure:
 | `src/shared/`       | Constants, date handling, link checks, and general helpers                |
 | `src/tools/`        | One file for each MCP tool, and `index.ts` to register all tools          |
 | `tests/`            | Unit tests and tool tests with a mocked Parliament API                    |
+| `tests/live/`       | Live checks with real requests to the Parliament website and the RIS      |
 
-The tests do not send requests to the Parliament website. Use
-[Conventional Commits](https://www.conventionalcommits.org/) for commit messages.
+The tests in `tests/` do not send requests to the Parliament website. The live checks in `tests/live/` send
+approximately 50 requests and use historical data that does not change. They show when the website changes an
+interface that the server reads. The workflow `.github/workflows/live-check.yml` runs them every Monday and on demand,
+but not for pull requests. GitHub disables scheduled workflows in a public repository after 60 days without activity.
+Use [Conventional Commits](https://www.conventionalcommits.org/) for commit messages.
 
 ## Security
 

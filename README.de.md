@@ -747,6 +747,7 @@ nicht für die Daten.
 npm ci              # Abhängigkeiten installieren und Projekt erstellen
 npm run dev         # Server aus den TypeScript-Quellen starten
 npm run check       # Linting, Markdown-Linting, Formatprüfung, Typprüfung und Tests
+npm run test:live   # Live-Schnittstellen der Parlamentswebsite und des RIS prüfen
 npm run build       # nach dist/ kompilieren
 npm run format      # alle Dateien formatieren
 ```
@@ -761,9 +762,13 @@ Das Projekt hat folgende Verzeichnisstruktur:
 | `src/shared/`       | Konstanten, Datumsverarbeitung, Linkprüfungen und allgemeine Hilfen               |
 | `src/tools/`        | Je eine Datei pro MCP-Werkzeug sowie `index.ts` zur Registrierung aller Werkzeuge |
 | `tests/`            | Unit- und Werkzeugtests mit einer simulierten Parlaments-API                      |
+| `tests/live/`       | Live-Prüfungen mit echten Anfragen an die Parlamentswebsite und das RIS           |
 
-Die Tests senden keine Anfragen an die Parlamentswebsite. Verwende
-[Conventional Commits](https://www.conventionalcommits.org/) für Commit-Nachrichten.
+Die Tests in `tests/` senden keine Anfragen an die Parlamentswebsite. Die Live-Prüfungen in `tests/live/` senden etwa
+50 Anfragen und verwenden historische Daten, die sich nicht ändern. Sie zeigen, wenn die Website eine Schnittstelle
+ändert, die der Server liest. Der Workflow `.github/workflows/live-check.yml` führt sie jeden Montag und auf Anforderung
+aus, aber nicht für Pull Requests. GitHub deaktiviert zeitgesteuerte Workflows in öffentlichen Repositorys nach 60 Tagen
+ohne Aktivität. Verwende [Conventional Commits](https://www.conventionalcommits.org/) für Commit-Nachrichten.
 
 ## Sicherheit
 
