@@ -510,7 +510,8 @@ assistant can show it directly in the chat.
 The same filter list 143 contains the citizens' initiatives and petitions with their online supports, the number of
 statements, and the participations in the last 30 days ("Trend"). Supports are available from the XXIV legislative
 period. `search_parliament_participation` reads the records of the returned items for the sponsor and the status. If
-a record fails, the item stays in the result without these details, and `failedRecords` gives the number of failures.
+a record or a popular-initiative result fails, the item stays in the result without these details, and `failedReads`
+gives the number of failures. The inquiry search and the committee tool also report failed parts in `warnings`.
 
 Popular initiatives come from the record list (filter list 101). The Parliament data has no field for the number of
 entries. The official text of each popular initiative contains the result of the Federal Electoral Board, so the tool

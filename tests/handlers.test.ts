@@ -1580,8 +1580,15 @@ test("inquiry search counts overdue inquiries and answer days per addressee", as
     { label: "Fraktion", feld_name: "FRAK_CODE" },
     { label: "GP", feld_name: "GP_CODE" },
   ];
+  let answersFail = false;
   await withApi(
     [
+      (request) =>
+        answersFail &&
+        request.url.pathname === "/Filter/api/filter/data/101" &&
+        request.body?.DOKTYP?.includes("AB") === true
+          ? new Response(null, { status: 404 })
+          : undefined,
       filterRoute(10400, () => ({
         count: 3,
         header: [{ label: "Name" }, { label: "Funktion" }, { label: "link" }],
@@ -1719,6 +1726,19 @@ test("inquiry search counts overdue inquiries and answer days per addressee", as
       assert.equal(item?.number, "2/J");
       assert.equal(item?.status, "overdue");
       assert.deepEqual(item?.askers, ["Hammer Lukas, Mag."]);
+
+      answersFail = true;
+      responseCache.clearMemory();
+      const withoutAnswers = await callTool(
+        client,
+        "search_parliament_inquiries",
+        { start_date: "2025-11-01", end_date: "2026-10-31" },
+      );
+      assert.equal(withoutAnswers.total, 4);
+      assert.match(
+        String((withoutAnswers.warnings as string[])[0]),
+        /^Answer dates:/u,
+      );
     },
   );
 });
@@ -2421,7 +2441,7 @@ test("participation search keeps an item when its record fails", async () => {
         ),
         ["3/PET"],
       );
-      assert.equal(result.failedRecords, 1);
+      assert.equal(result.failedReads, 1);
       assert.match(
         String((result.warnings as string[])[0]),
         /^Record 3\/PET:/u,

@@ -15,7 +15,11 @@ import {
 } from "../domain/people.js";
 import { END_DATE_TEXT, START_DATE_TEXT } from "../shared/constants.js";
 import { validateDateRange } from "../shared/dates.js";
-import { normalizeSearchText, textResult } from "../shared/values.js";
+import {
+  normalizeSearchText,
+  optionalPart,
+  textResult,
+} from "../shared/values.js";
 
 /** Presidents and committee chairs answer inquiries of type JPR. */
 function presidingOfficerIds(
@@ -125,6 +129,7 @@ export function registerInquiriesTool(server: McpServer): void {
       const addresseeIds = new Set(
         addresseeRoles?.map((role) => role.personId),
       );
+      const warnings: string[] = [];
       const [inquiries, answerDates] = await Promise.all([
         getInquiries({
           startDate: start_date,
@@ -135,11 +140,16 @@ export function registerInquiriesTool(server: McpServer): void {
             (addresseeIds.size === 1 ? [...addresseeIds][0] : undefined),
           party: party?.toUpperCase(),
         }),
-        getAnswerDates(
-          start_date,
-          [addDays(end_date, ANSWER_WINDOW_DAYS), today].sort()[0] ?? today,
-          chamber,
-        ).catch(() => new Map<string, string>()),
+        optionalPart(
+          getAnswerDates(
+            start_date,
+            [addDays(end_date, ANSWER_WINDOW_DAYS), today].sort()[0] ?? today,
+            chamber,
+          ),
+          new Map<string, string>(),
+          "Answer dates",
+          warnings,
+        ),
       ]);
       const names = peopleNamesById(people);
       const presidingIds = presidingOfficerIds(people);
@@ -317,6 +327,7 @@ export function registerInquiriesTool(server: McpServer): void {
           .sort((left, right) => right.inquiries - left.inquiries),
         returned: Math.min(max_results, sorted.length),
         inquiries: sorted.slice(0, max_results).map(item),
+        ...(warnings.length === 0 ? {} : { warnings }),
       });
     },
   );

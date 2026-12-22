@@ -60,8 +60,11 @@ async function withDetails(
   if (record === undefined) return { ...item, record, result: undefined };
   const result =
     item.kind === "popular_initiative" && record.documentPath !== undefined
-      ? await getPopularInitiativeResult(record.documentPath).catch(
-          () => undefined,
+      ? await optionalPart(
+          getPopularInitiativeResult(record.documentPath),
+          undefined,
+          `Result of ${item.number}`,
+          warnings,
         )
       : undefined;
   return { ...item, record, result };
@@ -255,7 +258,7 @@ export function registerParticipationTool(server: McpServer): void {
             }),
         ...(warnings.length === 0
           ? {}
-          : { warnings: warnings.slice(0, 5), failedRecords: warnings.length }),
+          : { warnings: warnings.slice(0, 5), failedReads: warnings.length }),
         items: shown.map((item) => ({
           number: item.number,
           title: item.title,

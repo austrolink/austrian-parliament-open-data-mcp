@@ -543,8 +543,9 @@ kann.
 Dieselbe Filterliste 143 enthält Bürgerinitiativen und Petitionen mit Online-Unterstützungen, der Anzahl der
 Stellungnahmen und den Beteiligungen der letzten 30 Tage („Trend“). Unterstützungsdaten sind ab der XXIV.
 Gesetzgebungsperiode verfügbar. `search_parliament_participation` liest zu den gefundenen Einträgen die Akten, um
-Einbringer und Status abzurufen. Fällt ein Akt aus, bleibt der Eintrag ohne diese Angaben im Ergebnis.
-`failedRecords` gibt die Zahl der Fehler an.
+Einbringer und Status abzurufen. Fällt ein Akt oder ein Volksbegehrensergebnis aus, bleibt der Eintrag ohne diese
+Angaben im Ergebnis. `failedReads` gibt die Zahl der Fehler an. Auch die Anfragensuche und das Ausschusswerkzeug
+melden ausgefallene Teile in `warnings`.
 
 Volksbegehren stammen aus der Aktenliste (Filterliste 101). Die Parlamentsdaten enthalten kein Feld für die Zahl
 der Eintragungen. Der offizielle Text jedes Volksbegehrens enthält das Ergebnis der Bundeswahlbehörde. Daher liest

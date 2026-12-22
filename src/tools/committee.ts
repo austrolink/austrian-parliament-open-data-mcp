@@ -8,7 +8,6 @@ import {
   getReportDecisions,
   matchCommittees,
 } from "../domain/committee-page.js";
-import { throwIfCancelled } from "../api/request-context.js";
 import { SESSION_DETAIL_CONCURRENCY } from "../shared/constants.js";
 import {
   currentLegislativePeriod,
@@ -21,7 +20,11 @@ import {
   markdownLink,
   markdownTable,
 } from "../shared/markdown.js";
-import { mapWithConcurrency, textResult } from "../shared/values.js";
+import {
+  mapWithConcurrency,
+  optionalPart,
+  textResult,
+} from "../shared/values.js";
 
 function meetingMarkdown(meeting: CommitteeMeeting): string {
   const heading = `#### ${meeting.number === undefined ? "Sitzung" : `${meeting.number}. Sitzung`} am ${formatDisplayDate(meeting.date)}`;
@@ -107,6 +110,7 @@ export function registerCommitteeTool(server: McpServer): void {
         );
       }
       const page = await getCommitteePage(match.path, today);
+      const warnings: string[] = [];
       const knownDates = new Set(
         [
           ...page.pastMeetings.map((meeting) => meeting.date),
@@ -142,10 +146,12 @@ export function registerCommitteeTool(server: McpServer): void {
             page.reports.filter((report) => report.date === meetingDate),
             SESSION_DETAIL_CONCURRENCY,
             (report) =>
-              getReportDecisions(report, meetingDate).catch(() => {
-                throwIfCancelled();
-                return [];
-              }),
+              optionalPart(
+                getReportDecisions(report, meetingDate),
+                [],
+                `Decisions of ${report.record ?? report.title}`,
+                warnings,
+              ),
           );
           return {
             number:
@@ -218,6 +224,7 @@ export function registerCommitteeTool(server: McpServer): void {
           party: item.party,
           url: item.url,
         })),
+        ...(warnings.length === 0 ? {} : { warnings }),
         displayMarkdown: lines.join("\n"),
       });
     },
