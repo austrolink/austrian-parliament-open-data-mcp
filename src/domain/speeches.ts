@@ -1,7 +1,7 @@
 import { toOfficialUrl } from "../api/parliament-api.js";
 import { asRecord, normalizeSearchText, stripHtml } from "../shared/values.js";
 import type { PersonSpeechReference } from "./person-activity.js";
-import { sessionSections } from "./sessions.js";
+import { isGovernmentSpeech, sessionSections } from "./sessions.js";
 
 export function extractAiAssistanceMarker(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
@@ -270,7 +270,9 @@ export function extractSpeechClub(
 export interface SessionSpeechIdentity {
   personId: string | undefined;
   speaker: string | undefined;
+  /** The club of a member; a member of the government speaks without one. */
   club: string | undefined;
+  government: boolean;
   subject: string | undefined;
 }
 
@@ -303,7 +305,10 @@ export function extractSessionSpeechIdentities(
             speakerMarkup === undefined
               ? undefined
               : stripHtml(speakerMarkup).replace(/\s+\((?:V|F|S|N|G)\)$/u, ""),
-          club: extractSpeechClub(speakerMarkup, subject),
+          club: isGovernmentSpeech(speakerMarkup, rawRow[1])
+            ? undefined
+            : extractSpeechClub(speakerMarkup, subject),
+          government: isGovernmentSpeech(speakerMarkup, rawRow[1]),
           subject,
         });
       }

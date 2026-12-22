@@ -144,8 +144,7 @@ export function registerSpeechesTool(server: McpServer): void {
             ),
             otherContributions: extractSessionOtherContributions(
               record,
-              speaker,
-              person.officialName,
+              person,
               url,
             ).filter((contribution) => {
               const protocolUrl = contribution.protocolUrl;

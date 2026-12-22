@@ -11,7 +11,7 @@ import {
   MAX_SESSIONS_PER_SEARCH,
 } from "../shared/constants.js";
 import { apiDateRange, officialDate } from "../shared/dates.js";
-import { asRecord } from "../shared/values.js";
+import { asRecord, stripHtml } from "../shared/values.js";
 
 export type Chamber =
   "national_council" | "federal_council" | "federal_assembly";
@@ -36,6 +36,21 @@ export function sessionKey(path: string): string | undefined {
       path,
     );
   return match === null ? undefined : `${match[1]}/${match[2]}/${match[3]}`;
+}
+
+/**
+ * A speech row of a member of the government: the record names the
+ * government bench as the role, or the name starts with a title such as
+ * "BM" (Bundesminister) or "StS" (Staatssekretär).
+ */
+export function isGovernmentSpeech(
+  speakerMarkup: unknown,
+  role: unknown,
+): boolean {
+  if (typeof role === "string" && /Regierungsbank/iu.test(role)) return true;
+  const speaker =
+    typeof speakerMarkup === "string" ? stripHtml(speakerMarkup).trim() : "";
+  return /^(?:BM|BMin|StS|StSin|BK|BKin|VK|VKin)\s/u.test(speaker);
 }
 
 export function sessionTarget(

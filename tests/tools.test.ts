@@ -625,18 +625,21 @@ test("speech identity extractor classifies official clubs and retains unknown cl
       personId: "101",
       speaker: "Mag. Alice Alpha",
       club: "ÖVP",
+      government: false,
       subject: "12:30:00 - Alice Alpha (ÖVP) - TOP 1",
     },
     {
       personId: "102",
       speaker: "Bob Beta",
       club: "NEOS",
+      government: false,
       subject: "13:00:00 - Bob Beta (NEOS) - TOP 2",
     },
     {
       personId: "103",
       speaker: "Chris Unknown (X)",
       club: undefined,
+      government: false,
       subject: "13:20:00 - Chris Unknown (A) - TOP 3 (RN/138)",
     },
   ]);
@@ -673,8 +676,7 @@ test("other contribution extractor returns named session events separately from 
         },
       ],
     },
-    "Katayun Pracher-Hilander",
-    "Pracher-Hilander Katayun, Mag.",
+    { personId: "30661", officialName: "Pracher-Hilander Katayun, Mag." },
     "https://www.parlament.gv.at/gegenstand/XXVIII/NRSITZ/79",
   );
 
@@ -971,6 +973,7 @@ test("transcript reference extractor retains speaker, session, time, and safe tr
     {
       personId: "30661",
       speaker: "Mag. Katayun Pracher-Hilander (F)",
+      government: false,
       path: "/dokument/XXVIII/NRSITZ/87/A_-_11_22_21_00989440.html",
       fragment: "40",
       title: "11:22:21 - Katayun Pracher-Hilander - TOP 4",
@@ -5032,5 +5035,93 @@ test("decision outcomes include treaties, a result on the next line, and failed 
   assert.equal(
     failed.steps.find((step) => step.kind === "decision")?.outcome,
     "rejected",
+  );
+});
+
+test("speeches from the government bench count without a club", () => {
+  const record = {
+    content: {
+      stages: [
+        {
+          reden: {
+            data: {
+              rows: [
+                [
+                  '<a href="/person/1">BM Mag. Norbert Totschnig, MSc (V)</a>',
+                  "Regierungsbank",
+                  [
+                    {
+                      title:
+                        "10:31:56 - Norbert Totschnig, Bundesminister - TOP 1",
+                    },
+                  ],
+                ],
+                [
+                  '<a href="/person/2">BK Mag. Christian Kern (S)</a>',
+                  "Wortmeldung",
+                  [{ title: "Seite 77 des Stenographischen Protokolls" }],
+                ],
+                [
+                  '<a href="/person/3">Thomas Spalt (F)</a>',
+                  "Pro",
+                  [{ title: "10:12:30 - Thomas Spalt (FPÖ) - TOP 1" }],
+                ],
+              ],
+            },
+          },
+        },
+      ],
+    },
+  };
+  assert.deepEqual(
+    extractSessionSpeechIdentities(record).map((speech) => [
+      speech.personId,
+      speech.club,
+      speech.government,
+    ]),
+    [
+      ["1", undefined, true],
+      ["2", undefined, true],
+      ["3", "FPÖ", false],
+    ],
+  );
+});
+
+test("other contributions match the linked person and whole name words", () => {
+  const record = {
+    content: [
+      {
+        zitation: "110/NRSITZ",
+        stages: [
+          {
+            date: "10.12.2026",
+            text: 'Ordnungsruf erteilt an den Abgeordneten <a href="/person/87001">David Stögmüller</a> (1153/GO)',
+            fsth: [{ title: "22:06:38 - Ordnungsruf - TOP 27-29 (RN/212)" }],
+          },
+          {
+            date: "10.12.2026",
+            text: "Wortmeldung des Abgeordneten Hammerl Lukas zur Geschäftsbehandlung",
+            fsth: [{ title: "22:10:00 - Lukas Hammerl (RN/215)" }],
+          },
+        ],
+      },
+    ],
+  };
+  const url = "https://www.parlament.gv.at/gegenstand/XXVIII/NRSITZ/110";
+  assert.equal(
+    extractSessionOtherContributions(
+      record,
+      { personId: "87001", officialName: "Stögmüller David, Mag." },
+      url,
+    ).length,
+    1,
+  );
+  assert.equal(
+    extractSessionOtherContributions(
+      record,
+      { personId: "65219", officialName: "Hammer Lukas, Mag." },
+      url,
+    ).length,
+    0,
   );
 });

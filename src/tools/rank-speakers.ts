@@ -210,7 +210,10 @@ export function registerRankSpeakersTool(server: McpServer): void {
       let unclassifiedSpeechRecords = 0;
 
       for (const speech of allSpeechRecords) {
-        if (speech.speaker === undefined || speech.club === undefined) {
+        // Members of the government count without a club, as in the
+        // ranking by speaking time.
+        const club = speech.government ? NO_CLUB : speech.club;
+        if (speech.speaker === undefined || club === undefined) {
           unclassifiedSpeechRecords += 1;
           if (unclassifiedExamples.length < 20) {
             unclassifiedExamples.push({
@@ -221,7 +224,7 @@ export function registerRankSpeakersTool(server: McpServer): void {
           }
           continue;
         }
-        const speakers = clubs.get(speech.club) ?? new Map();
+        const speakers = clubs.get(club) ?? new Map();
         const speakerKey =
           speech.personId ?? normalizeSearchText(speech.speaker);
         const countedSpeaker = speakers.get(speakerKey) ?? {
@@ -231,7 +234,7 @@ export function registerRankSpeakersTool(server: McpServer): void {
         };
         countedSpeaker.speechCount += 1;
         speakers.set(speakerKey, countedSpeaker);
-        clubs.set(speech.club, speakers);
+        clubs.set(club, speakers);
       }
 
       const clubRankings = [...clubs.entries()]

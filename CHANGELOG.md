@@ -31,6 +31,11 @@ All notable changes to this project are documented in this file. The format foll
   reads the gazette that the record names with one RIS request.
 - The party counts of decisions include unanimous decisions without a party list, and Federal Council sittings no
   longer show the committee votes of the National Council.
+- Speeches from the government bench no longer count as member speeches in word counts, and the speaker ranking by
+  speeches counts members of the government without a club, as the ranking by speaking time does.
+- The speech search finds the calls to order and other events of a person by the person's link, also when the search
+  name has a title, and "Hammer" no longer finds "Hammerl". The transcript search of contributions reads every part of
+  a continued speech.
 
 ## [1.0.0] - 2026-11-04
 

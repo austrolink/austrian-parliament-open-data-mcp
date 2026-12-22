@@ -227,7 +227,8 @@ dokumentierten Filter. Die numerischen API-Kennungen bleiben intern.
   Redebeiträge, gruppiert nach Klub. Das Werkzeug liest nur Sitzungsdetaildatensätze, berücksichtigt ausdrücklich
   klublose Mitglieder, weist nicht klassifizierte Einträge aus und gibt die gewünschte Zahl der führenden Personen je
   Kategorie zurück, einschließlich Gleichständen am Grenzwert. Es verwendet die für jede Rede gespeicherte
-  Zugehörigkeit und berücksichtigt damit Änderungen im Zeitverlauf. Mit `metric: speaking_time` wird nach der
+  Zugehörigkeit und berücksichtigt damit Änderungen im Zeitverlauf. Reden von Regierungsmitgliedern zählen ohne Klub,
+  auch bei Ministerinnen und Ministern, die früher Abgeordnete waren. Mit `metric: speaking_time` wird nach der
   ungefähren Redezeit aus der offiziellen Video-Zeitleiste sortiert.
 - `search_parliament_person_mentions`: Sucht den Nachnamen einer Person in Plenarreden beider Kammern. Die Ergebnisse
   enthalten den zitierten Text, die sprechende Person, Datum, Sitzung, Tagesordnungspunkt und Protokoll- oder
@@ -429,7 +430,8 @@ Zuordnungen formeller Akten belegen weder Urheberschaft noch eine Rede.
 
 Beitragssuchen können mit `start_time` und `end_time` auf eine Tageszeit begrenzt werden. Setze `search_transcripts`,
 um passende Passagen in verknüpften Protokollen zu suchen. Dafür ist eine sprechende Person oder ein Zeitraum
-erforderlich; durchsucht werden höchstens 400 Passagen. Setze `context_minutes`, um nahe aufgezeichnete Beiträge
+erforderlich; durchsucht werden höchstens 400 Passagen. Eine Rede, die später fortgesetzt wird, hat mehrere
+Protokollteile, und die Suche liest jeden Teil. Setze `context_minutes`, um nahe aufgezeichnete Beiträge
 einzubeziehen. Wenn die Sitzungsdaten es ermöglichen, enthalten Wortmeldungen zur Geschäftsordnung die sprechende
 Person und einen offiziellen Videolink.
 

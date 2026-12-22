@@ -12,7 +12,7 @@ import {
   normalizeSearchText,
   stripHtml,
 } from "../shared/values.js";
-import { pageRecord, sessionSections } from "./sessions.js";
+import { isGovernmentSpeech, pageRecord, sessionSections } from "./sessions.js";
 
 function transcriptSearchExcerpt(
   text: string,
@@ -41,6 +41,8 @@ function transcriptSearchExcerpt(
 export interface TranscriptReference {
   personId: string;
   speaker: string;
+  /** The speech of a member of the government, from the government bench. */
+  government: boolean;
   path: string;
   fragment: string | undefined;
   title: string | undefined;
@@ -92,6 +94,7 @@ export function extractSessionTranscriptReferences(
           references.push({
             personId,
             speaker,
+            government: isGovernmentSpeech(rawRow[0], rawRow[1]),
             path: parsedUrl.pathname,
             fragment:
               parsedUrl.hash.length > 1 ? parsedUrl.hash.slice(1) : undefined,

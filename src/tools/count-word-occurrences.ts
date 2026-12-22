@@ -73,7 +73,9 @@ export function registerCountWordOccurrencesTool(server: McpServer): void {
         startDate: start_date,
         endDate: end_date,
         prefilter: { terms: word, chamber },
-        includeReference: (reference) => memberIds.has(reference.personId),
+        // A former member who speaks as a minister does not speak as a member.
+        includeReference: (reference) =>
+          memberIds.has(reference.personId) && !reference.government,
         maxDocuments: MAX_TRANSCRIPT_DOCUMENTS,
         speechOnly: true,
         inspect: (reference, passage) => {

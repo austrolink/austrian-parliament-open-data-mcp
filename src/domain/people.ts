@@ -209,7 +209,10 @@ const CHAMBER_FUNCTIONS = {
   federal_council: { body: /bundesrat/u, role: /mitglied|prasident/u },
 } as const;
 
-/** Current members of a chamber, including its presidents, by person ID. */
+/**
+ * The person IDs of all members of a chamber, now or earlier, including its
+ * presidents. The directory lists every function that a person ever had.
+ */
 export function getChamberMemberIds(
   people: Awaited<ReturnType<typeof searchFilter>>,
   chamber: keyof typeof CHAMBER_FUNCTIONS,

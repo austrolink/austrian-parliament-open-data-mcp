@@ -218,12 +218,22 @@ export function registerContributionsTool(server: McpServer): void {
           .map((item) => item.protocolUrl)
           .filter((path) => typeof path === "string"),
       );
+      // Each transcript part of a speech is a passage; a match links its part.
       const transcriptCandidates = search_transcripts
-        ? scopedItems.filter(
-            (item) =>
-              typeof item.protocolUrl === "string" &&
-              !metadataMatchPaths.has(item.protocolUrl),
-          )
+        ? scopedItems.flatMap((item) => {
+            if (
+              typeof item.protocolUrl !== "string" ||
+              metadataMatchPaths.has(item.protocolUrl)
+            ) {
+              return [];
+            }
+            const parts = Array.isArray(item.transcriptPartUrls)
+              ? item.transcriptPartUrls.filter(
+                  (url): url is string => typeof url === "string",
+                )
+              : [item.protocolUrl];
+            return parts.map((url) => ({ ...item, protocolUrl: url }));
+          })
         : [];
       let transcriptSearchStatus:
         "not_requested" | "complete" | "partial" | "skipped_limit" =

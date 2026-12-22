@@ -9,17 +9,34 @@ import {
 } from "../shared/values.js";
 import { pageRecord, sessionSections } from "./sessions.js";
 
+const words = (text: string): Set<string> =>
+  new Set(normalizeSearchText(text).split(/[^\p{L}\p{N}]+/u));
+
+/**
+ * The named events of a person in a sitting, such as calls to order. A
+ * record links the person in most events; otherwise all words of the
+ * directory name, without titles, must occur as whole words.
+ */
 export function extractSessionOtherContributions(
   payload: unknown,
-  speakerQuery: string,
-  speaker: string,
+  person: { personId: string; officialName: string },
   sessionUrl: string,
 ): Array<Record<string, unknown>> {
   const sections = sessionSections(payload);
   const contributions: Array<Record<string, unknown>> = [];
-  const nameTerms = normalizeSearchText(speakerQuery)
-    .split(/\s+/u)
-    .filter(Boolean);
+  const speaker = person.officialName;
+  const nameWords = [
+    ...words(person.officialName.split(",", 1)[0] ?? person.officialName),
+  ].filter((word) => word.length > 1);
+  const personLink = new RegExp(
+    `href\\s*=\\s*["']/person/${person.personId}["']`,
+    "u",
+  );
+  const named = (text: string | undefined): boolean => {
+    if (text === undefined || nameWords.length === 0) return false;
+    const textWords = words(text);
+    return nameWords.every((word) => textWords.has(word));
+  };
 
   for (const section of sections) {
     const citation =
@@ -41,20 +58,16 @@ export function extractSessionOtherContributions(
           : (sessionDate ?? stageDate);
       const description =
         typeof stage.text === "string" ? stripHtml(stage.text) : undefined;
-      const descriptionMatches = nameTerms.every((term) =>
-        normalizeSearchText(description ?? "").includes(term),
-      );
+      const descriptionMatches =
+        (typeof stage.text === "string" && personLink.test(stage.text)) ||
+        named(description);
 
       for (const rawReference of stage.fsth) {
         const reference = asRecord(rawReference);
         if (reference === undefined) continue;
         const referenceTitle =
           typeof reference.title === "string" ? reference.title : undefined;
-        const titleMatches =
-          referenceTitle !== undefined &&
-          nameTerms.every((term) =>
-            normalizeSearchText(referenceTitle).includes(term),
-          );
+        const titleMatches = named(referenceTitle);
         if (!descriptionMatches && !titleMatches) continue;
         const protocolUrl = toOfficialUrl(reference.url);
         contributions.push({
@@ -295,6 +308,11 @@ export function extractSessionContributions(
           speakerMarkup === undefined ? undefined : stripHtml(speakerMarkup);
         const transcriptItems = Array.isArray(rawRow[2]) ? rawRow[2] : [];
         const transcript = asRecord(transcriptItems[0]);
+        // A speech that continues later has more than one transcript part.
+        const partUrls = transcriptItems.flatMap((item) => {
+          const url = toOfficialUrl(asRecord(item)?.url);
+          return url === undefined ? [] : [url];
+        });
         const video = asRecord(rawRow[3]);
         const subject =
           typeof transcript?.title === "string" ? transcript.title : undefined;
@@ -311,6 +329,7 @@ export function extractSessionContributions(
             subject ?? (typeof rawRow[1] === "string" ? rawRow[1] : undefined),
           speechType: typeof rawRow[1] === "string" ? rawRow[1] : undefined,
           protocolUrl: toOfficialUrl(transcript?.url),
+          ...(partUrls.length > 1 ? { transcriptPartUrls: partUrls } : {}),
           videoUrl: toOfficialUrl(video?.url),
           sessionUrl,
         });

@@ -716,6 +716,74 @@ test("contribution transcript search keeps structured results when a transcript 
   );
 });
 
+test("contribution transcript search reads every part of a speech", async () => {
+  await withApi(
+    [
+      peopleDirectory,
+      protocolIndex,
+      recordRoute("/gegenstand/XXVIII/NRSITZ/77", {
+        content: {
+          zitation: "77/NRSITZ",
+          einlangen: "2026-05-20T00:00:00",
+          stages: [
+            {
+              date: "20.05.2026",
+              reden: {
+                data: {
+                  rows: [
+                    [
+                      '<a href="/person/65219">Mag. Lukas Hammer (G)</a>',
+                      "Pro",
+                      [
+                        {
+                          title:
+                            "12:27:13 - Lukas Hammer (Grüne) - TOP 2 (RN/48)",
+                          url: "/dokument/XXVIII/NRSITZ/77/part1.html#48",
+                        },
+                        {
+                          title:
+                            "12:40:00 - Lukas Hammer (Grüne) (fortsetzend) - TOP 2 (RN/60)",
+                          url: "/dokument/XXVIII/NRSITZ/77/part2.html#60",
+                        },
+                      ],
+                      null,
+                    ],
+                  ],
+                },
+              },
+            },
+          ],
+        },
+      }),
+      recordRoute("/gegenstand/XXVIII/NRSITZ/79", { content: {} }),
+      documentRoute(
+        "/dokument/XXVIII/NRSITZ/77/part1.html",
+        '<p class="randnummer"><a name="48"></a>48</p><p>Der erste Teil der Rede.</p>',
+      ),
+      documentRoute(
+        "/dokument/XXVIII/NRSITZ/77/part2.html",
+        '<p class="randnummer"><a name="60"></a>60</p><p>Remigration ist ein Kampfbegriff.</p>',
+      ),
+    ],
+    async (client) => {
+      const result = await callTool(client, "search_parliament_contributions", {
+        query: "Remigration",
+        speaker: "Lukas Hammer",
+        start_date: "2026-05-20",
+        end_date: "2026-05-21",
+        search_transcripts: true,
+      });
+      assert.equal(result.transcriptSearchStatus, "complete");
+      assert.deepEqual(
+        (result.items as Array<Record<string, unknown>>).map(
+          (item) => item.protocolUrl,
+        ),
+        [`${ORIGIN}/dokument/XXVIII/NRSITZ/77/part2.html#60`],
+      );
+    },
+  );
+});
+
 test("protocol search sends an inclusive single-day range to the API", async () => {
   await withApi(
     [

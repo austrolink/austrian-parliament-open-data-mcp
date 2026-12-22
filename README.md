@@ -222,8 +222,8 @@ filters to the server. The numeric API identifiers remain internal.
   entries, grouped by parliamentary club. The tool reads session detail records only, includes members explicitly
   marked as having no club, reports unclassified entries, and returns the requested number of top speakers for each
   category, including ties at the cutoff. It uses the affiliation recorded for each speech, so changes over time are
-  reflected. With `metric: speaking_time`, the tool ranks by the approximate speaking time from the official video
-  timeline.
+  reflected. Speeches of members of the government count without a club, also for a minister who was a member. With
+  `metric: speaking_time`, the tool ranks by the approximate speaking time from the official video timeline.
 - `search_parliament_person_mentions`: Find a person's surname in plenary speech transcripts from both chambers.
   Results include cited text, the speaker, date, session, agenda item, and transcript or video links. The tool returns
   25 passages by default and gives the total number of matching passages. It also returns possible compound labels for
@@ -408,7 +408,8 @@ contribution. Formal record associations do not prove authorship or speech.
 
 Contribution searches can use `start_time` and `end_time` to narrow results to a time of day. Set
 `search_transcripts` to search the linked transcript passages for the query; this requires a speaker or time range
-and checks at most 400 passages. Set `context_minutes` to include nearby recorded contributions. Procedural
+and checks at most 400 passages. A speech that continues later has several transcript parts, and the search reads each
+part. Set `context_minutes` to include nearby recorded contributions. Procedural
 contributions include the speaker and official video link when the session data provides them.
 
 Transcript search is supplementary: unavailable transcript pages set `transcriptSearchStatus: "partial"` and are
