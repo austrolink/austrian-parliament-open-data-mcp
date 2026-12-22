@@ -2040,6 +2040,23 @@ test("website search hits use absolute links, Vienna dates, and plain snippets",
     "Klimagesetz – KliG (137/ME)",
   );
   assert.equal(
+    parseSiteSearchHit({
+      title: "Klimagesetz – KliG (345/SN-137/ME)",
+      link: "/gegenstand/XXVIII/SNME/6768",
+      description:
+        "...Klimagesetz – KliG (345/SN-137/ME) Exportieren Exportmöglichkeiten JSON Exportieren Details zur Schnittstelle...Inhalt Stellungnahme zum Klimagesetz...",
+    })?.snippet,
+    "...Inhalt Stellungnahme zum Klimagesetz...",
+  );
+  assert.equal(
+    parseSiteSearchHit({
+      title: "Klimagesetz",
+      link: "/gegenstand/XXVIII/ME/137",
+      description: "Klimagesetz Exportieren Exportmöglichkeiten",
+    })?.snippet,
+    undefined,
+  );
+  assert.equal(
     parseSiteSearchHit({ title: "Unsicher", link: "javascript:alert(1)" }),
     undefined,
   );

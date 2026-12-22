@@ -19,6 +19,8 @@ All notable changes to this project are documented in this file. The format foll
 ### Changed
 
 - Each tool description starts with when to use the tool, so that assistants pick the right tool faster.
+- Website search snippets leave out page controls, such as the export buttons, and parts that only repeat the
+  title. Contribution results contain `nearbyContributions` only when `context_minutes` is set.
 
 ### Fixed
 

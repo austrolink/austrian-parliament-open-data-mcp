@@ -278,14 +278,18 @@ export function registerContributionsTool(server: McpServer): void {
           ? dateComparison
           : String(right.time ?? "").localeCompare(String(left.time ?? ""));
       });
-      const returnedItems = matches.slice(0, max_results).map((item) => ({
-        ...item,
-        nearbyContributions: contributionContext(
-          item,
-          allItems,
-          context_minutes,
-        ),
-      }));
+      const returnedItems = matches.slice(0, max_results).map((item) =>
+        context_minutes === 0
+          ? item
+          : {
+              ...item,
+              nearbyContributions: contributionContext(
+                item,
+                allItems,
+                context_minutes,
+              ),
+            },
+      );
 
       return textResult(
         await auditProtocolLinks({

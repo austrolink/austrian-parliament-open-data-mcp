@@ -198,11 +198,29 @@ function absoluteUrl(link: string): string | undefined {
   }
 }
 
-function snippet(value: unknown): string | undefined {
+// Page controls that the website search indexes as text.
+const SNIPPET_BOILERPLATE =
+  /\s*Exportieren Exportmöglichkeiten(?: JSON Exportieren)?(?: Details zur Schnittstelle)?\s*/gu;
+
+/**
+ * Plain snippet text without page controls and without a part that only
+ * repeats the title.
+ */
+function snippet(value: unknown, title: string): string | undefined {
   const text = stringValue(value);
   if (text === undefined) return undefined;
-  const plain = stripHtml(text).replace(/\s+/gu, " ").trim();
-  if (plain.length === 0) return undefined;
+  const plain = stripHtml(text)
+    .replace(/\s+/gu, " ")
+    .split("...")
+    .map((part) => part.replace(SNIPPET_BOILERPLATE, " ").trim())
+    .filter((part, index, parts) =>
+      index === 0 || index === parts.length - 1
+        ? part !== title
+        : part !== "" && part !== title,
+    )
+    .join("...")
+    .trim();
+  if (plain.replace(/\.\.\./gu, "").trim().length === 0) return undefined;
   return plain.length > MAX_SNIPPET_LENGTH
     ? `${plain.slice(0, MAX_SNIPPET_LENGTH).trimEnd()}…`
     : plain;
@@ -215,8 +233,9 @@ export function parseSiteSearchHit(row: unknown): SiteSearchHit | undefined {
   if (record === undefined || url === undefined) return undefined;
   const timestamp = Date.parse(stringValue(record.datetime) ?? "");
   const parsedUrl = new URL(url);
+  const title = stripHtml(stringValue(record.title) ?? parsedUrl.pathname);
   return {
-    title: stripHtml(stringValue(record.title) ?? parsedUrl.pathname),
+    title,
     url,
     date: Number.isNaN(timestamp) ? undefined : viennaDate(timestamp),
     categories: Array.isArray(record.category)
@@ -225,7 +244,7 @@ export function parseSiteSearchHit(row: unknown): SiteSearchHit | undefined {
         )
       : [],
     type: stringValue(record.item_type) ?? stringValue(record.type),
-    snippet: snippet(record.description),
+    snippet: snippet(record.description, title),
     documentPath:
       parsedUrl.origin === PARLIAMENT_ORIGIN &&
       parsedUrl.pathname.startsWith("/dokument/")
