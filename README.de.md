@@ -22,6 +22,7 @@ Protokolle, Tagesordnungen, Abstimmungen, Gesetzgebungsverfahren, Personen und w
 - [Beispielanfragen](#beispielanfragen)
 - [Werkzeuge](#werkzeuge)
 - [Prompts und Ressourcen](#prompts-und-ressourcen)
+- [Tabellenansicht (MCP App)](#tabellenansicht-mcp-app)
 - [Funktionsweise der Suchwerkzeuge](#funktionsweise-der-suchwerkzeuge)
 - [Cache und Anfragelimits](#cache-und-anfragelimits)
 - [Datenquellen, Lizenz und Nutzungsbedingungen](#datenquellen-lizenz-und-nutzungsbedingungen)
@@ -205,12 +206,14 @@ dokumentierten Filter. Die numerischen API-Kennungen bleiben intern.
 - `get_parliament_consultation_statements`: Listet alle Stellungnahmen zu einem Ministerialentwurf oder einem anderen
   Aktenstück mit Stellungnahmen. Die Antwort enthält die Anzahl öffentlicher, nicht öffentlicher und verspäteter
   Stellungnahmen sowie eine Markdown-Tabelle mit Nummer, Datum, Absender und Link in `displayMarkdown`. Wenn
-  Stellungnahmen Online-Unterstützungen haben, zeigt eine zweite Tabelle die fünf meistunterstützten.
+  Stellungnahmen Online-Unterstützungen haben, zeigt eine zweite Tabelle die fünf meistunterstützten. Die Filter
+  `sender` und `public_only` gelten für beide Tabellen.
 - `search_parliament_participation`: Listet Bürgerinitiativen und Petitionen mit Online-Unterstützungen,
   Stellungnahmen, Beteiligungen der letzten 30 Tage, Einbringer und Behandlungsstatus. Oder listet Volksbegehren mit
   gültigen Eintragungen und Beteiligung. Sortiert nach Unterstützungen, Datum oder Trend.
 - `search_parliament_open_data`: Durchsucht eine benannte Kategorie der Parlamentsdaten. Der Server ordnet Kategorien
-  intern den offiziellen API-Filtern zu. Du musst Filter-IDs weder suchen noch angeben.
+  intern den offiziellen API-Filtern zu. Du musst Filter-IDs weder suchen noch angeben. Aktenkategorien wie
+  Regierungsvorlagen behalten immer den Gegenstandstyp ihrer Katalogseite; das Ergebnis zeigt die gesendeten Filter.
 - `search_parliament_protocols`: Durchsucht stenografische Protokolle des Nationalrats, Bundesrats oder der
   Bundesversammlung nach Zeitraum und optionaler Gesetzgebungsperiode.
 - `search_parliament_speeches`: Findet Plenarreden und andere namentlich erfasste Beiträge einer Person in einem
@@ -225,7 +228,8 @@ dokumentierten Filter. Die numerischen API-Kennungen bleiben intern.
   Redebeiträge, gruppiert nach Klub. Das Werkzeug liest nur Sitzungsdetaildatensätze, berücksichtigt ausdrücklich
   klublose Mitglieder, weist nicht klassifizierte Einträge aus und gibt die gewünschte Zahl der führenden Personen je
   Kategorie zurück, einschließlich Gleichständen am Grenzwert. Es verwendet die für jede Rede gespeicherte
-  Zugehörigkeit und berücksichtigt damit Änderungen im Zeitverlauf. Mit `metric: speaking_time` wird nach der
+  Zugehörigkeit und berücksichtigt damit Änderungen im Zeitverlauf. Reden von Regierungsmitgliedern zählen ohne Klub,
+  auch bei Ministerinnen und Ministern, die früher Abgeordnete waren. Mit `metric: speaking_time` wird nach der
   ungefähren Redezeit aus der offiziellen Video-Zeitleiste sortiert.
 - `search_parliament_person_mentions`: Sucht den Nachnamen einer Person in Plenarreden beider Kammern. Die Ergebnisse
   enthalten den zitierten Text, die sprechende Person, Datum, Sitzung, Tagesordnungspunkt und Protokoll- oder
@@ -330,6 +334,22 @@ Kammern vervollständigen.
 Wenn mehrere Personen zum Namen passen, fragt der Server nach, welche gemeint ist, sofern der Client Formulare
 (MCP-Elicitation) unterstützt. Andernfalls gibt das Werkzeug die möglichen Treffer zurück.
 
+## Tabellenansicht (MCP App)
+
+Sechzehn Werkzeuge liefern eine Markdown-Tabelle oder Übersicht, zum Beispiel `get_parliament_consultation_statements`,
+`search_parliament_calls_to_order` und `get_parliament_overview`. Unterstützt der Client
+[MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), zeigt er dieses Markdown sofort in einer
+Tabellenansicht im Chat. Visual Studio Code unterstützt MCP Apps (Einstellung `chat.mcp.apps.enabled`), ebenso Claude
+und Claude Desktop. Die Ansicht hat Links, einen Filter für Tabellen ab 8 Zeilen und eine Sortierung per Klick auf eine
+Spaltenüberschrift. Links öffnet der Client.
+
+Mit der Tabellenansicht schreibt der Assistent die Tabelle nicht in seine Antwort ab. Dadurch erscheinen lange Listen,
+etwa 400 Stellungnahmen zu einem Entwurf, schneller. Der Assistent erhält eine Kopie des Markdowns für seine
+Zusammenfassung. Bei Tabellen mit mehr als 30 Zeilen enthält die Kopie keine Links und ist dadurch etwa 40 % kleiner.
+Clients ohne MCP Apps erhalten die Ergebnisse wie bisher, und der Assistent zeigt das Markdown in seiner Antwort.
+
+Kündigt dein Client MCP Apps an, zeigt die Ansicht aber nicht, setze `PARLIAMENT_MCP_APP_VIEW=off`.
+
 ## Funktionsweise der Suchwerkzeuge
 
 ### Datumsangaben und Zeiträume
@@ -411,7 +431,8 @@ Zuordnungen formeller Akten belegen weder Urheberschaft noch eine Rede.
 
 Beitragssuchen können mit `start_time` und `end_time` auf eine Tageszeit begrenzt werden. Setze `search_transcripts`,
 um passende Passagen in verknüpften Protokollen zu suchen. Dafür ist eine sprechende Person oder ein Zeitraum
-erforderlich; durchsucht werden höchstens 400 Passagen. Setze `context_minutes`, um nahe aufgezeichnete Beiträge
+erforderlich; durchsucht werden höchstens 400 Passagen. Eine Rede, die später fortgesetzt wird, hat mehrere
+Protokollteile, und die Suche liest jeden Teil. Setze `context_minutes`, um nahe aufgezeichnete Beiträge
 einzubeziehen. Wenn die Sitzungsdaten es ermöglichen, enthalten Wortmeldungen zur Geschäftsordnung die sprechende
 Person und einen offiziellen Videolink.
 
@@ -432,7 +453,8 @@ Ausschusssitzungen sind nicht öffentlich. Daher sind Presseaussendungen (Parlam
 öffentlichen Berichte über eine Sitzung. `get_parliament_committee` liest die Ausschussseite: Beschlüsse zu
 erledigten Punkten, Sitzungstermine und Berichte an das Plenum. Der Beschluss eines Ausschusses zu einem Bericht
 ist ein Schritt in dessen Aktenverlauf. Daher liest das Werkzeug für angezeigte Sitzungen auch diese Akten. Offene
-Punkte umfassen Anträge, die der Ausschuss vertagt hat.
+Punkte umfassen Anträge, die der Ausschuss vertagt hat. Mit einem Sitzungsdatum verwendet das Werkzeug den Ausschuss
+der Gesetzgebungsperiode dieses Datums.
 
 ### Geschichte und Akten
 
@@ -473,19 +495,23 @@ Ausschüssen ist das Befragungsprotokoll Teil der Aussendung.
 `search_parliament_expert_information` liest mit serverseitigen Filtern nach Typ und Datum die Liste der
 Fachpublikationen (Filterliste 616) sowie die Liste des Rechtsmonitorings (Filterliste 614). Rechnungshofberichte
 stammen aus der Aktenliste (Filterliste 101, Dokumenttyp `BRH`). Für die gefundenen Berichte liest das Werkzeug die
-Akten, um den Stand der Behandlung im Ausschuss zu ermitteln. Um den Inhalt dieser Veröffentlichungen zu durchsuchen,
-verwende `search_parliament_website` mit der Kategorie `expert_information`.
+Akten, um den Stand der Behandlung im Ausschuss zu ermitteln. Mit Datumsangaben und ohne Gesetzgebungsperiode findet
+das Werkzeug die Berichte aller Perioden. Um den Inhalt dieser Veröffentlichungen zu durchsuchen, verwende
+`search_parliament_website` mit der Kategorie `expert_information`.
 
 ### Abstimmungen und Beschlüsse
 
 `search_parliament_votes` liest die Beschlüsse in den Akten jeder Sitzung. Sie enthalten Plenarbeschlüsse und
 Ausschussbeschlüsse zu Tagesordnungspunkten, jeweils mit den dafür und dagegen stimmenden Klubs. Hat eine zweite
 Lesung dasselbe Ergebnis wie eine dritte Lesung, behält das Werkzeug nur die dritte Lesung eines Gesetzes. Ein
-Beschluss ohne Gegenstimmen gilt als einstimmig. Ein angenommener Bericht, der einen Antrag ablehnt, bedeutet, dass
-der Antrag gescheitert ist. Die Klubübereinstimmung zeigt für jedes Klubpaar den Anteil der Beschlüsse, bei denen
-beide gleich abgestimmt haben. Vertagte Anträge stammen aus der Website-Suche nach Aktenseiten mit dem Wort
-„vertagt“ und aus der Antragsliste (Filterliste 101), die den einbringenden Klub enthält. Namentliche Abstimmungen
-stammen aus Protokollpassagen, in denen sie erwähnt werden.
+Beschluss ohne Gegenstimmen gilt als einstimmig. Ein einstimmiger Beschluss ohne Klubliste zählt für jeden Klub als
+Zustimmung. Die Genehmigung eines Staatsvertrags und eine Kenntnisnahme gelten als angenommen, auch wenn das Ergebnis
+in der nächsten Zeile des Akts steht. Ein angenommener Bericht, der einen Antrag ablehnt, bedeutet, dass der Antrag
+gescheitert ist. Bei einer Sitzung des Bundesrats sind die Ausschussbeschlüsse jene der Ausschüsse des Bundesrats;
+die frühere Ausschussphase im Nationalrat lässt das Werkzeug aus. Die Klubübereinstimmung zeigt für jedes Klubpaar
+den Anteil der Beschlüsse, bei denen beide gleich abgestimmt haben. Vertagte Anträge stammen aus der Website-Suche
+nach Aktenseiten mit dem Wort „vertagt“ und aus der Antragsliste (Filterliste 101), die den einbringenden Klub
+enthält. Namentliche Abstimmungen stammen aus Protokollpassagen, in denen sie erwähnt werden.
 
 ### Schriftliche Anfragen
 
@@ -493,7 +519,8 @@ stammen aus Protokollpassagen, in denen sie erwähnt werden.
 Eintrag zeigt, ob die Anfrage beantwortet wurde und durch welche Antwort oder bis wann die Antwort fällig ist.
 Ministerinnen und Minister müssen innerhalb von zwei Monaten antworten. Eine offene Anfrage nach Ablauf dieser
 Frist gilt daher als überfällig. Dringliche Anfragen werden in der Sitzung mündlich beantwortet und gelten nie als
-überfällig. Der Server ermittelt den Adressaten anhand der Liste aller Mitglieder der Bundesregierungen seit 1918
+überfällig. Die Beantwortungsquote zählt nur fällige Anfragen: beantwortete Anfragen geteilt durch beantwortete und
+überfällige Anfragen. Der Server ermittelt den Adressaten anhand der Liste aller Mitglieder der Bundesregierungen seit 1918
 (Filterliste 1717) und des Datums der Anfrage. Der Adressatenfilter wählt Funktionen aus, deren Bezeichnung die
 Suchbegriffe enthält, etwa „Inneres“ für die Innenministerin oder den Innenminister. Er findet Anfragen an die
 Person, die das Amt zum jeweiligen Anfragezeitpunkt innehatte, nicht andere Anfragen an dieselbe Person. Anfragen
@@ -504,7 +531,9 @@ Ausschussvorsitz. Die Antwortdauer ergibt sich aus den Antwortdaten.
 
 `search_parliament_consultations` liest die Liste der Ministerialentwürfe in Begutachtung (Filterliste 143). Das
 Ende der Begutachtungsfrist ist ein Schritt im Akt jedes Entwurfs. Daher liest das Werkzeug die Akten der passenden
-Entwürfe. `get_parliament_consultation_statements` liest alle Stellungnahmen zu einem Akt mit einer Anfrage
+Entwürfe. Mit Datumsangaben und ohne Gesetzgebungsperiode liest das Werkzeug die Perioden der Daten und der 180 Tage
+davor, weil eine Begutachtungsfrist in der nächsten Gesetzgebungsperiode enden kann. Die Übersicht macht das ebenso
+für ihren Zeitraum. `get_parliament_consultation_statements` liest alle Stellungnahmen zu einem Akt mit einer Anfrage
 (Filterliste 142). Jede öffentliche Stellungnahme hat einen Link; nicht öffentliche Stellungnahmen haben keinen.
 Stellungnahmen mit einem Datum nach Ende der Begutachtungsfrist gelten als verspätet. Das Werkzeug gibt die
 vollständige Liste als Markdown-Tabelle in `displayMarkdown` zurück, damit der Assistent sie direkt im Chat anzeigen
@@ -515,8 +544,9 @@ kann.
 Dieselbe Filterliste 143 enthält Bürgerinitiativen und Petitionen mit Online-Unterstützungen, der Anzahl der
 Stellungnahmen und den Beteiligungen der letzten 30 Tage („Trend“). Unterstützungsdaten sind ab der XXIV.
 Gesetzgebungsperiode verfügbar. `search_parliament_participation` liest zu den gefundenen Einträgen die Akten, um
-Einbringer und Status abzurufen. Fällt ein Akt aus, bleibt der Eintrag ohne diese Angaben im Ergebnis.
-`failedRecords` gibt die Zahl der Fehler an.
+Einbringer und Status abzurufen. Fällt ein Akt oder ein Volksbegehrensergebnis aus, bleibt der Eintrag ohne diese
+Angaben im Ergebnis. `failedReads` gibt die Zahl der Fehler an. Auch die Anfragensuche und das Ausschusswerkzeug
+melden ausgefallene Teile in `warnings`.
 
 Volksbegehren stammen aus der Aktenliste (Filterliste 101). Die Parlamentsdaten enthalten kein Feld für die Zahl
 der Eintragungen. Der offizielle Text jedes Volksbegehrens enthält das Ergebnis der Bundeswahlbehörde. Daher liest
@@ -569,31 +599,42 @@ beantragender Klub stammen aus der Beschreibung des Parlaments. Nennt die Beschr
 Feld leer.
 
 `get_parliament_term_history` verwendet die Website-Suche. Sie kann nicht nach Datum sortieren. Daher halbiert das
-Werkzeug den Zeitraum ab 1918, bis die frühesten Dokumente in einem Zeitraum von höchstens 45 Tagen liegen. Die
+Werkzeug den Zeitraum ab dem frühesten Jahrzehnt mit Treffern, bis die frühesten Dokumente in einem Zeitraum von
+höchstens 45 Tagen mit höchstens 50 Treffern liegen. Dann liest das Werkzeug alle Treffer dieses Zeitraums. Die
 Suche findet Wortformen und den Text gescannter Dokumente, der Erkennungsfehler enthalten kann. Ein früher Treffer
 belegt nicht, wer einen Begriff zuerst verwendet hat.
 
 ### Protokolle und Wortzählung
 
-Die Suche nach Personenerwähnungen findet den Nachnamen des Mitglieds einschließlich zusammengesetzter Formen.
-Behandle den zurückgegebenen Text als Beleg, den du prüfen musst. Er beweist weder, dass eine Wendung ein Spitzname
-ist, noch, dass die sprechende Person sie als solchen gemeint hat. Die verfügbaren Ausschussdaten enthalten keine
-zuverlässigen Protokolle einzelner Wortmeldungen. Deshalb umfassen Suchen nach Spitznamen und Namensnennungen nur
-Plenarprotokolle.
+Die Suche nach Personenerwähnungen findet den Nachnamen in seiner Schreibweise einschließlich zusammengesetzter
+Formen. „schwarz-blau“ gilt daher nicht als Erwähnung eines Mitglieds namens Schwarz. Ein Nachname mit Partikeln wie
+„von Künsberg“ oder „Van der Bellen“ behält die Partikeln. Die Suche lässt die eigenen Reden der Person und die
+Zwischenrufe in Klammern aus, weil diese Worte anderer Personen sind. Behandle den zurückgegebenen Text als Beleg,
+den du prüfen musst. Er beweist weder, dass eine Wendung ein Spitzname ist, noch, dass die sprechende Person sie als
+solchen gemeint hat. Die verfügbaren Ausschussdaten enthalten keine zuverlässigen Protokolle einzelner Wortmeldungen.
+Deshalb umfassen Suchen nach Spitznamen und Namensnennungen nur Plenarprotokolle.
 
 Die Wortzählung sucht ohne Beachtung der Groß- und Kleinschreibung nach ganzen Wörtern in den offiziellen
-HTML-Protokollpassagen. Bei vollständigen Protokolldokumenten isoliert der Server den über die Protokollreferenz
-verknüpften Redeabschnitt, bevor er Wörter zählt. Im Protokoll markierte Zwischenrufe anderer Mitglieder zählt er
-nicht der Hauptperson zu.
+HTML-Protokollpassagen. Beide Suchen lesen nur die Worte der sprechenden Person: Die Passage beginnt nach der
+Überschrift mit Funktion und Name und endet vor der Endzeit der Rede. Die Worte der Vorsitzführung nach der Rede, die
+Seitenköpfe vollständiger Protokolle und zitierte Worte anderer Personen in den Anmerkungen in Klammern zählen nicht.
+Eine Anmerkung kann Beifall und ein Zitat verbinden, etwa „(Beifall bei der FPÖ. – Abg. Wöginger [ÖVP]: …)“; dann
+fällt nur das Zitat weg. In älteren vollständigen Protokollen kann der Link einer Rede auf das Ende des Abschnitts
+davor zeigen. Dann liest der Server den folgenden Abschnitt mit der Rede.
 
 Wortzählungen und Suchen nach Personenerwähnungen verwenden zuerst die Website-Suche, um Passagen mit dem Wort oder
 Nachnamen zu finden. Die Website-Suche findet auch andere Wortformen und Teile zusammengesetzter Wörter. Sie findet
-daher mehr Passagen als die Suche nach exakten Treffern. Der Server liest anschließend nur diese Passagen und
-gleicht den Text genau ab. Wegen möglicher Verzögerungen im Suchindex liest er alle Passagen der Sitzungen der
-letzten drei Tage. Fällt die Website-Suche aus, findet sie mehr als 3.000 Passagen oder kann sie den Suchbegriff
-nicht zuverlässig suchen, liest der Server alle Passagen des Zeitraums. Das Feld `transcriptSelection` zeigt die
-Methode an. Ein Vergleich mit einer vollständigen Suche ergab bei einer Wortzählung über ein Jahr dieselben
-Ergebnisse (54 statt 2.907 Anfragen) sowie bei zwei Suchen nach Personenerwähnungen.
+daher mehr Passagen als die Suche nach exakten Treffern. Bei einem Wort mit Bindestrich sucht sie den längsten Teil.
+Der Server liest anschließend nur diese Passagen und gleicht den Text genau ab. Diese Vorauswahl gilt für Sitzungen
+mit Dokumenten für einzelne Reden, die die Website-Suche zuverlässig indexiert. Vollständige Protokolle indexiert die
+Website-Suche seitenweise und teils mit einem anderen Datum. Deshalb liest der Server bei solchen Sitzungen das ganze
+Protokoll, also ein Dokument pro Sitzung. Wegen möglicher Verzögerungen im Suchindex liest er alle Passagen der
+Sitzungen der letzten drei Tage. Fällt die Website-Suche aus, findet sie mehr als 3.000 Passagen oder kann sie den
+Suchbegriff nicht zuverlässig suchen, liest der Server alle Passagen des Zeitraums. Das Feld `transcriptSelection`
+zeigt die Methode an. Ein Vergleich mit einer vollständigen Suche ergab für Wortzählungen in 2016, 2021 und 2026
+dieselben Ergebnisse; für Oktober und November 2026 las die Vorauswahl 2 statt 430 Passagen. Kann der Server eine
+Sitzungsakte oder Passage nicht lesen, enthält das Ergebnis `complete: false` und die Fehler, und die Zählung enthält
+diese Teile nicht.
 
 ### Links und Belege
 
@@ -622,13 +663,15 @@ Werkzeug dem Link zur Regierungsvorlage; bei einem Ausschussbericht folgt es dem
 des Nationalrats ist die Abstimmung in dritter Lesung. Das Werkzeug zählt Stellungnahmen zum Entwurf anhand der
 Stellungnahmenliste.
 
-Die Akten des Parlaments enthalten keine Nummer des Bundesgesetzblatts. Dafür verwendet das Werkzeug die
-Open-Government-Data-Schnittstelle des RIS (Rechtsinformationssystem des Bundes). Jeder RIS-Eintrag nennt
+Nach der Kundmachung nennt der Akt das Bundesgesetzblatt, und das Werkzeug liest diesen Eintrag über die
+Open-Government-Data-Schnittstelle des RIS (Rechtsinformationssystem des Bundes). Andernfalls nennt jeder RIS-Eintrag
 Gesetzgebungsperiode, Regierungsvorlage oder Antrag und Ausschussbericht. Nach dem Beschluss des Nationalrats
-durchsucht das Werkzeug die Bundesgesetzblätter der folgenden 240 Tage und übernimmt den Eintrag, der den Akt
-nennt. Bei einer BGBl.-Nummer liest es den Eintrag und anschließend den darin genannten Akt. Das RIS stellt das
-authentische Bundesgesetzblatt ab 2004 bereit. Manche Bundesgesetzblätter haben keinen Parlamentsakt, etwa eine
-Entscheidung des Verfassungsgerichtshofs. Budgetgesetze haben keinen Beschluss des Bundesrats.
+durchsucht das Werkzeug die Bundesgesetzblätter der folgenden 240 Tage und übernimmt den Eintrag, der den Akt nennt.
+Genehmigt der Nationalrat einen Staatsvertrag, verfolgt das Werkzeug ihn ebenfalls bis zum Bundesgesetzblatt.
+Scheitert ein Antrag, weil der Nationalrat einen ablehnenden Bericht annimmt, sucht das Werkzeug kein
+Bundesgesetzblatt. Bei einer BGBl.-Nummer liest es den Eintrag und anschließend den darin genannten Akt. Das RIS
+stellt das authentische Bundesgesetzblatt ab 2004 bereit. Manche Bundesgesetzblätter haben keinen Parlamentsakt, etwa
+eine Entscheidung des Verfassungsgerichtshofs. Budgetgesetze haben keinen Beschluss des Bundesrats.
 
 ### Abstimmungen, Verfahren und weitere Datensätze
 
@@ -657,6 +700,10 @@ begrenzter Anfragen niedrig und bleibt unter dem Limit:
 - Protokolllinkprüfungen verwenden den Cache. Ein kürzlich gelesenes Protokolldokument gilt als erreichbar.
 - Ein clientseitiges Anfragelimit erlaubt zunächst eine Folge von 100 Filterlisten- und Aktenanfragen und danach
   14 solcher Anfragen pro Sekunde. Protokolldokumente und Linkprüfungen fallen nicht unter dieses Limit.
+- Scheitert eine Anfrage aus einem vorübergehenden Grund, sendet der Server sie bis zu zweimal erneut, nach etwa 0,5
+  und 1,5 Sekunden. Vorübergehende Gründe sind ein Verbindungsabbruch und HTTP 408, 429, 500, 502, 503 und 504.
+  Verlangt die Website mit `Retry-After` eine Wartezeit, wartet der Server bis zu 10 Sekunden. Andere Fehler,
+  Zeitüberschreitungen und abgebrochene Werkzeugaufrufe beenden die Anfrage sofort.
 - Jede Anfrage kennzeichnet den Server mit dem User-Agent `austrian-parliament-open-data-mcp/<version>` und der Projekt-URL.
 
 Die Cache-Dauer hängt vom Datum der Daten ab:
@@ -684,12 +731,13 @@ Der Datenträgercache liegt unter `~/.cache/austrian-parliament-open-data-mcp` o
 der Cache seine Größenbegrenzung, entfernt der Server die ältesten Dateien. Mit diesen Umgebungsvariablen kannst du
 das Verhalten ändern:
 
-| Variable                             | Wirkung                                                                                                  |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `PARLIAMENT_MCP_CACHE_DIR`           | Legt das Cache-Verzeichnis fest.                                                                         |
-| `PARLIAMENT_MCP_DISK_CACHE`          | Mit `off` wird der Datenträgercache deaktiviert. Der Cache im Arbeitsspeicher bleibt aktiv.              |
-| `PARLIAMENT_MCP_CACHE_MAX_MB`        | Legt die Größenbegrenzung des Datenträgercaches fest. Standard: 512 MB.                                  |
-| `PARLIAMENT_MCP_REQUESTS_PER_SECOND` | Legt das clientseitige Limit für Filterlisten- und Aktenanfragen fest. Standard: 14. `0` deaktiviert es. |
+| Variable                             | Wirkung                                                                                                     |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `PARLIAMENT_MCP_CACHE_DIR`           | Legt das Cache-Verzeichnis fest.                                                                            |
+| `PARLIAMENT_MCP_DISK_CACHE`          | Mit `off` wird der Datenträgercache deaktiviert. Der Cache im Arbeitsspeicher bleibt aktiv.                 |
+| `PARLIAMENT_MCP_CACHE_MAX_MB`        | Legt die Größenbegrenzung des Datenträgercaches fest. Standard: 512 MB.                                     |
+| `PARLIAMENT_MCP_REQUESTS_PER_SECOND` | Legt das clientseitige Limit für Filterlisten- und Aktenanfragen fest. Standard: 14. `0` deaktiviert es.    |
+| `PARLIAMENT_MCP_APP_VIEW`            | Mit `off` wird die Tabellenansicht (MCP App) deaktiviert. Die Ergebnisse enthalten dann immer das Markdown. |
 
 Lange Suchen senden MCP-Fortschrittsmeldungen, wenn der Client ein Fortschrittstoken bereitstellt. Bricht der
 Client einen Werkzeugaufruf ab, beendet der Server offene Anfragen. Werkzeugantworten verwenden kompaktes JSON,
@@ -742,6 +790,7 @@ nicht für die Daten.
 npm ci              # Abhängigkeiten installieren und Projekt erstellen
 npm run dev         # Server aus den TypeScript-Quellen starten
 npm run check       # Linting, Markdown-Linting, Formatprüfung, Typprüfung und Tests
+npm run test:live   # Live-Schnittstellen der Parlamentswebsite und des RIS prüfen
 npm run build       # nach dist/ kompilieren
 npm run format      # alle Dateien formatieren
 ```
@@ -752,17 +801,23 @@ Das Projekt hat folgende Verzeichnisstruktur:
 | ------------------- | --------------------------------------------------------------------------------- |
 | `src/api/`          | HTTP-Zugriff, Cache, Anfragelimit und Anfragekontext                              |
 | `src/domain/`       | Logik zum Parsen und Suchen von Sitzungen, Reden, Protokollen und Akten           |
-| `src/presentation/` | Markdown-Tabellen, die der Assistent im Chat anzeigt                              |
+| `src/presentation/` | Markdown-Tabellen und die Tabellenansicht (MCP App) für den Chat                  |
 | `src/shared/`       | Konstanten, Datumsverarbeitung, Linkprüfungen und allgemeine Hilfen               |
 | `src/tools/`        | Je eine Datei pro MCP-Werkzeug sowie `index.ts` zur Registrierung aller Werkzeuge |
 | `tests/`            | Unit- und Werkzeugtests mit einer simulierten Parlaments-API                      |
+| `tests/live/`       | Live-Prüfungen mit echten Anfragen an die Parlamentswebsite und das RIS           |
 
-Die Tests senden keine Anfragen an die Parlamentswebsite. Verwende
-[Conventional Commits](https://www.conventionalcommits.org/) für Commit-Nachrichten.
+Die Tests in `tests/` senden keine Anfragen an die Parlamentswebsite. Die Live-Prüfungen in `tests/live/` senden etwa
+50 Anfragen und verwenden historische Daten, die sich nicht ändern. Sie zeigen, wenn die Website eine Schnittstelle
+ändert, die der Server liest. Der Workflow `.github/workflows/live-check.yml` führt sie jeden Montag und auf Anforderung
+aus, aber nicht für Pull Requests. GitHub deaktiviert zeitgesteuerte Workflows in öffentlichen Repositorys nach 60 Tagen
+ohne Aktivität. Verwende [Conventional Commits](https://www.conventionalcommits.org/) für Commit-Nachrichten.
 
 ## Sicherheit
 
-Informationen zum Melden einer Sicherheitslücke findest du in [SECURITY.md](SECURITY.md).
+Der Server liest nur von `https://www.parlament.gv.at` und der RIS-Schnittstelle `https://data.bka.gv.at`. Einer
+Weiterleitung folgt er nur zu diesen Hosts. Informationen zum Melden einer Sicherheitslücke findest du in
+[SECURITY.md](SECURITY.md).
 
 ## Lizenz
 

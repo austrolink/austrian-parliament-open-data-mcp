@@ -300,11 +300,11 @@ export function registerPersonProfileTool(server: McpServer): void {
     {
       title: "Get a person profile",
       description:
-        "Get the profile of a current or former member of Parliament or of the government since 1918: biography, " +
-        "mandates and functions, current committees, plenary speeches, parliamentary activities (motions, inquiries, " +
-        "answers), and declared positions, activities, and income categories (Unvereinbarkeits- und " +
-        "Transparenz-Gesetz). If the name matches more than one person, the result lists the candidates. Show " +
-        "displayMarkdown directly in the chat answer.",
+        "Use first for a question about one current or former member of Parliament or of the government since " +
+        "1918: biography, mandates and functions, current committees, plenary speeches, parliamentary " +
+        "activities (motions, inquiries, answers), and declared positions, activities, and income categories " +
+        "(Unvereinbarkeits- und Transparenz-Gesetz). An ambiguous name returns the candidates. Show " +
+        "displayMarkdown in the chat answer.",
       inputSchema: {
         person: z
           .string()

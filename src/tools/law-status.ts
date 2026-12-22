@@ -136,17 +136,32 @@ async function statementsOf(draft: LawRecord) {
   }
 }
 
+/**
+ * The gazette of a law: the record names it after the publication, which
+ * needs one RIS request. Otherwise the RIS issues after the decision.
+ */
+async function gazetteOf(
+  record: LawRecord,
+  decisionDate: string,
+): Promise<GazetteEntry | undefined> {
+  for (const number of record.gazetteNumbers) {
+    const entry = await getGazetteEntry(number);
+    if (entry !== undefined) return entry;
+  }
+  return findGazetteEntry(record, decisionDate);
+}
+
 export function registerLawStatusTool(server: McpServer): void {
   server.registerTool(
     "get_parliament_law_status",
     {
       title: "Get the status of a law",
       description:
-        "Follow a law from the ministerial draft and its review period to the government bill or motion, the " +
-        "committee report, the decisions of the National Council and the Federal Council, and the publication in the " +
-        "Federal Law Gazette (BGBl., from the RIS) with durations. Accepts a record path or citation (625 d.B., " +
-        "121/ME, 1007/A) or a gazette number (BGBl. I Nr. 91/2026). To find a record by words, use " +
-        "search_parliament_website first. Show displayMarkdown directly in the chat answer.",
+        "Use to follow a law from the ministerial draft and its review period to the government bill or " +
+        "motion, the committee report, the decisions of the National Council and the Federal Council, and the " +
+        "publication in the Federal Law Gazette (BGBl., from the RIS), with durations. Accepts a record path " +
+        "or citation (625 d.B., 121/ME, 1007/A) or a gazette number (BGBl. I Nr. 91/2026). To find a record " +
+        "by words, use search_parliament_website first. Show displayMarkdown in the chat answer.",
       inputSchema: {
         record: z
           .string()
@@ -236,7 +251,7 @@ export function registerLawStatusTool(server: McpServer): void {
         nationalCouncil?.outcome !== "accepted" ||
         nationalCouncil.date === undefined
           ? undefined
-          : findGazetteEntry(main, nationalCouncil.date),
+          : gazetteOf(main, nationalCouncil.date),
       ]);
       entry ??= foundEntry;
 

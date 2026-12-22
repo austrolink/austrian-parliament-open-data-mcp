@@ -12,9 +12,12 @@ import {
 } from "../domain/consultations.js";
 import type { ParliamentEvent } from "../domain/events.js";
 import { getEvents } from "../domain/events.js";
-import { currentLegislativePeriod } from "../domain/sessions.js";
+import { legislativePeriodsBetween } from "../domain/sessions.js";
 import { searchWebsite } from "../domain/site-search.js";
-import { MAX_PROTOCOL_RESPONSE_BYTES } from "../shared/constants.js";
+import {
+  MAX_PROTOCOL_RESPONSE_BYTES,
+  REVIEW_LOOKBACK_DAYS,
+} from "../shared/constants.js";
 import {
   apiDateRange,
   officialDate,
@@ -52,9 +55,10 @@ export function registerOverviewTool(server: McpServer): void {
     {
       title: "Get an overview of a week in Parliament",
       description:
-        "Overview of a period of up to 31 days (default: today and the next 6 days): plenary sessions, committee meetings " +
-        "with agenda links, enquêtes and events, review periods that end, new government bills and ministerial drafts, and " +
-        "press releases (Parlamentskorrespondenz). Show displayMarkdown directly in the chat answer.",
+        "Use for what happens in Parliament in a period of up to 31 days (default: today and the next 6 " +
+        "days): plenary sessions, committee meetings with agenda links, enquêtes and events, review periods " +
+        "that end, new government bills and ministerial drafts, and press releases (Parlamentskorrespondenz). " +
+        "Show displayMarkdown in the chat answer.",
       inputSchema: {
         start_date: z.string().optional().describe("First day (YYYY-MM-DD)."),
         end_date: z.string().optional().describe("Last day (YYYY-MM-DD)."),
@@ -79,7 +83,11 @@ export function registerOverviewTool(server: McpServer): void {
       const start = start_date ?? viennaDate();
       const end = end_date ?? addDays(start, 6);
       validateDateRange(start, end, MAX_OVERVIEW_DAYS);
-      const legislativePeriod = currentLegislativePeriod();
+      // Review periods that end in the range began some weeks before it.
+      const legislativePeriod = legislativePeriodsBetween(
+        addDays(start, -REVIEW_LOOKBACK_DAYS),
+        end,
+      );
 
       const warnings: string[] = [];
       const noHits = { total: 0, hits: [] };

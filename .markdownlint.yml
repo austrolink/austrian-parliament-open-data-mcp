@@ -2,6 +2,9 @@ default: true
 MD013:
   line_length: 120
   tables: false
+# Keep a Changelog repeats headings such as "Added" in each version.
+MD024:
+  siblings_only: true
 MD033: false
 MD055: false
 MD056: false

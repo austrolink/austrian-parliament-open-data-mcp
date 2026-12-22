@@ -27,8 +27,9 @@ export function registerProtocolsTool(server: McpServer): void {
     {
       title: "Search plenary protocols",
       description:
-        "Search the index of stenographic protocols of the National Council or Federal Council over up to 366 days, or of " +
-        "the Federal Assembly (Bundesversammlung) over any period. Results include detail-page paths.",
+        "Use to list the stenographic protocols of the National Council or Federal Council over up to 366 " +
+        "days, or of the Federal Assembly (Bundesversammlung) over any period, with detail-page paths. To " +
+        "search their text, use search_parliament_website.",
       inputSchema: {
         start_date: z.string().describe(START_DATE_TEXT),
         end_date: z.string().describe(END_DATE_TEXT),

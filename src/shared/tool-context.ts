@@ -107,6 +107,14 @@ export function withToolContext(server: McpServer): McpServer {
         register(name, config, (args: unknown, extra: ToolExtra) => {
           const progressToken = extra._meta?.progressToken;
           const callEnded = new AbortController();
+          // Work that still runs after the response must not report progress.
+          const sendProgress = (progress: number, message: string) =>
+            callEnded.signal.aborted || progressToken === undefined
+              ? Promise.resolve()
+              : extra.sendNotification({
+                  method: "notifications/progress",
+                  params: { progressToken, progress, message },
+                });
           return runWithToolContext(
             {
               signal: extra.signal,
@@ -118,12 +126,7 @@ export function withToolContext(server: McpServer): McpServer {
               progress:
                 progressToken === undefined
                   ? undefined
-                  : createProgressNotifier((progress, message) =>
-                      extra.sendNotification({
-                        method: "notifications/progress",
-                        params: { progressToken, progress, message },
-                      }),
-                    ),
+                  : createProgressNotifier(sendProgress),
             },
             () => handler(args, extra),
           ).finally(() => {

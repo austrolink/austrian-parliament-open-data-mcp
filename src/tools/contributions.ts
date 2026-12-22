@@ -45,10 +45,10 @@ export function registerContributionsTool(server: McpServer): void {
     {
       title: "Search parliamentary contributions",
       description:
-        "Search plenary session records of both chambers over up to ten years for speeches and other recorded contributions, " +
-        "by text and optionally by speaker and time of day. Optionally search transcript text (needs a speaker or a time range) " +
-        "and add nearby events with video links. Transcript links are checked for reachability. " +
-        "For calls to order (Ordnungsrufe), use search_parliament_calls_to_order. Video links are references only.",
+        "Use to find plenary speeches and other recorded contributions in both chambers over up to ten years " +
+        "by text, speaker, and time of day. Optionally search the transcript text (needs a speaker or a time " +
+        "range) and add nearby events with video links. Transcript links are checked. For calls to order " +
+        "(Ordnungsrufe), use search_parliament_calls_to_order. Video links are references only.",
       inputSchema: {
         query: z
           .string()
@@ -218,12 +218,22 @@ export function registerContributionsTool(server: McpServer): void {
           .map((item) => item.protocolUrl)
           .filter((path) => typeof path === "string"),
       );
+      // Each transcript part of a speech is a passage; a match links its part.
       const transcriptCandidates = search_transcripts
-        ? scopedItems.filter(
-            (item) =>
-              typeof item.protocolUrl === "string" &&
-              !metadataMatchPaths.has(item.protocolUrl),
-          )
+        ? scopedItems.flatMap((item) => {
+            if (
+              typeof item.protocolUrl !== "string" ||
+              metadataMatchPaths.has(item.protocolUrl)
+            ) {
+              return [];
+            }
+            const parts = Array.isArray(item.transcriptPartUrls)
+              ? item.transcriptPartUrls.filter(
+                  (url): url is string => typeof url === "string",
+                )
+              : [item.protocolUrl];
+            return parts.map((url) => ({ ...item, protocolUrl: url }));
+          })
         : [];
       let transcriptSearchStatus:
         "not_requested" | "complete" | "partial" | "skipped_limit" =
@@ -268,14 +278,18 @@ export function registerContributionsTool(server: McpServer): void {
           ? dateComparison
           : String(right.time ?? "").localeCompare(String(left.time ?? ""));
       });
-      const returnedItems = matches.slice(0, max_results).map((item) => ({
-        ...item,
-        nearbyContributions: contributionContext(
-          item,
-          allItems,
-          context_minutes,
-        ),
-      }));
+      const returnedItems = matches.slice(0, max_results).map((item) =>
+        context_minutes === 0
+          ? item
+          : {
+              ...item,
+              nearbyContributions: contributionContext(
+                item,
+                allItems,
+                context_minutes,
+              ),
+            },
+      );
 
       return textResult(
         await auditProtocolLinks({

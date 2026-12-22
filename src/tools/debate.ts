@@ -69,11 +69,11 @@ export function registerDebateTool(server: McpServer): void {
     {
       title: "Analyze a plenary debate",
       description:
-        "Analyze the debates of a National Council or Federal Council sitting on a date: speakers, approximate " +
-        "speaking time from the official video timeline, and from the transcripts the applause by club (who " +
-        "applauds whom), interjections (Zwischenrufe) by person and club, and laughter. Filter by words in the debate " +
-        "title, for example Aktuelle Stunde or a topic. The timeline exists for recent sittings. Show displayMarkdown " +
-        "directly in the chat answer.",
+        "Use to analyze the debates of a National Council or Federal Council sitting on a date: speakers and " +
+        "approximate speaking time from the official video timeline (recent sittings), and from the " +
+        "transcripts the applause by club (who applauds whom), interjections (Zwischenrufe) by person and " +
+        "club, and laughter. Filter by words in the debate title, for example Aktuelle Stunde. Show " +
+        "displayMarkdown in the chat answer.",
       inputSchema: {
         date: z.string().describe("Sitting date (YYYY-MM-DD)."),
         chamber: z

@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { beforeEach } from "node:test";
+import vm from "node:vm";
 import {
   extractCallToOrderReferences,
   extractCallsToOrder,
@@ -19,7 +20,10 @@ import {
   extractSessionOtherContributions,
   uniqueSessionContributions,
 } from "../src/domain/contributions.js";
-import { searchParliamentPeople } from "../src/domain/people.js";
+import {
+  directorySurname,
+  searchParliamentPeople,
+} from "../src/domain/people.js";
 import {
   chooseSessions,
   extractPersonSpeechReferences,
@@ -48,6 +52,7 @@ import {
 import { extractInquiries } from "../src/domain/inquiries.js";
 import {
   extractSessionDecisions,
+  parseDecisionStage,
   partyAgreement,
 } from "../src/domain/votes.js";
 import {
@@ -72,6 +77,13 @@ import {
   parsePopularInitiativeResult,
 } from "../src/domain/participation.js";
 import { mostSupportedStatements } from "../src/presentation/statements-table.js";
+import {
+  createMarkdownRenderer,
+  markdownTableRows,
+  tableViewHtml,
+  withoutLinks,
+} from "../src/presentation/table-view.js";
+import { toAppViewResult } from "../src/shared/app-view.js";
 import {
   extractFederalCouncilPresidents,
   extractLegislativePeriods,
@@ -106,6 +118,7 @@ import {
 import {
   compareSessionTargets,
   currentPeriodFrom,
+  legislativePeriodsBetween,
   sessionTarget,
 } from "../src/domain/sessions.js";
 import {
@@ -155,11 +168,13 @@ import {
 import {
   checkOfficialTranscriptLinks,
   filterCacheTtlMs,
+  getJsonRecord,
   getOfficialHtml,
   parseFilterResult,
   searchFilter,
   toOfficialUrl,
 } from "../src/api/parliament-api.js";
+import { runWithToolContext } from "../src/api/request-context.js";
 import {
   cacheKey,
   clearPlenaryDates,
@@ -181,8 +196,14 @@ import {
   requestRateLimiter,
   requestsPerSecondFromEnvironment,
 } from "../src/api/rate-limit.js";
+import {
+  configureRequestRetries,
+  isTransientNetworkError,
+  retryDelayMs,
+} from "../src/api/retry.js";
 
 configureResponseCache({ directory: undefined });
+configureRequestRetries({ baseDelayMs: 0 });
 
 beforeEach(() => {
   responseCache.clearMemory();
@@ -605,18 +626,21 @@ test("speech identity extractor classifies official clubs and retains unknown cl
       personId: "101",
       speaker: "Mag. Alice Alpha",
       club: "ÖVP",
+      government: false,
       subject: "12:30:00 - Alice Alpha (ÖVP) - TOP 1",
     },
     {
       personId: "102",
       speaker: "Bob Beta",
       club: "NEOS",
+      government: false,
       subject: "13:00:00 - Bob Beta (NEOS) - TOP 2",
     },
     {
       personId: "103",
       speaker: "Chris Unknown (X)",
       club: undefined,
+      government: false,
       subject: "13:20:00 - Chris Unknown (A) - TOP 3 (RN/138)",
     },
   ]);
@@ -653,8 +677,7 @@ test("other contribution extractor returns named session events separately from 
         },
       ],
     },
-    "Katayun Pracher-Hilander",
-    "Pracher-Hilander Katayun, Mag.",
+    { personId: "30661", officialName: "Pracher-Hilander Katayun, Mag." },
     "https://www.parlament.gv.at/gegenstand/XXVIII/NRSITZ/79",
   );
 
@@ -951,6 +974,7 @@ test("transcript reference extractor retains speaker, session, time, and safe tr
     {
       personId: "30661",
       speaker: "Mag. Katayun Pracher-Hilander (F)",
+      government: false,
       path: "/dokument/XXVIII/NRSITZ/87/A_-_11_22_21_00989440.html",
       fragment: "40",
       title: "11:22:21 - Katayun Pracher-Hilander - TOP 4",
@@ -2016,6 +2040,32 @@ test("website search hits use absolute links, Vienna dates, and plain snippets",
     "Klimagesetz – KliG (137/ME)",
   );
   assert.equal(
+    parseSiteSearchHit({
+      title: "Klimagesetz – KliG (345/SN-137/ME)",
+      link: "/gegenstand/XXVIII/SNME/6768",
+      description:
+        "...Klimagesetz – KliG (345/SN-137/ME) Exportieren Exportmöglichkeiten JSON Exportieren Details zur Schnittstelle...Inhalt Stellungnahme zum Klimagesetz...",
+    })?.snippet,
+    "...Inhalt Stellungnahme zum Klimagesetz...",
+  );
+  assert.equal(
+    parseSiteSearchHit({
+      title: "Kosten (4294/J)",
+      link: "/gegenstand/XXVIII/J/4294",
+      description:
+        "...Kosten (4294/J) Exportieren Exportmöglichkeiten JSON Exportieren Details...Klima...",
+    })?.snippet,
+    "...Klima...",
+  );
+  assert.equal(
+    parseSiteSearchHit({
+      title: "Klimagesetz",
+      link: "/gegenstand/XXVIII/ME/137",
+      description: "Klimagesetz Exportieren Exportmöglichkeiten",
+    })?.snippet,
+    undefined,
+  );
+  assert.equal(
     parseSiteSearchHit({ title: "Unsicher", link: "javascript:alert(1)" }),
     undefined,
   );
@@ -2026,10 +2076,16 @@ test("transcript prefilter queries match whole words and skip unusual terms", ()
     query: "Remigration*",
     match: "all",
   });
+  // The website search finds nothing for a wildcard after a hyphen.
   assert.deepEqual(prefilterQuery("Meinl-Reisinger"), {
-    query: "Meinl-Reisinger*",
+    query: "Reisinger*",
     match: "all",
   });
+  assert.deepEqual(prefilterQuery("EU-Kommission"), {
+    query: "Kommission*",
+    match: "all",
+  });
+  assert.equal(prefilterQuery("A-1"), undefined);
   assert.deepEqual(prefilterQuery("Van der Bellen"), {
     query: "Van der Bellen",
     match: "phrase",
@@ -2425,8 +2481,13 @@ test("session decisions separate plenary, committee, and other sittings", () => 
                 url: "/gegenstand/XXVIII/I/639",
                 stages: [
                   {
+                    // The committee of the National Council is not a decision of this sitting.
                     date: "30.09.2026",
                     text: '<a href="/ausschuss/XXVIII/A-AS/1">Ausschuss für Arbeit und Soziales</a>: Antrag auf Annahme<br>Dafür: ÖVP, SPÖ, NEOS, GRÜNE, dagegen: FPÖ',
+                  },
+                  {
+                    date: "20.10.2026",
+                    text: '<a href="/ausschuss/BR/BRA-AS/1">Ausschuss für Arbeit, Soziales und Konsumentenschutz</a>: Antrag, keinen Einspruch zu erheben<br>Dafür: ÖVP, SPÖ, dagegen: FPÖ',
                   },
                   {
                     date: "14.10.2026",
@@ -2477,8 +2538,8 @@ test("session decisions separate plenary, committee, and other sittings", () => 
       [
         "TOP 2",
         "committee",
-        "Ausschuss für Arbeit und Soziales",
-        "Antrag auf Annahme",
+        "Ausschuss für Arbeit, Soziales und Konsumentenschutz",
+        "Antrag, keinen Einspruch zu erheben",
         false,
       ],
       [
@@ -4092,6 +4153,23 @@ test("a search of an older period does not change the current period", () => {
   assert.equal(currentPeriodFrom(undefined, "2018-01-01"), "XXVI");
 });
 
+test("a date range selects the legislative periods it overlaps", () => {
+  assert.deepEqual(legislativePeriodsBetween("2023-01-01", "2023-12-31"), [
+    "XXVII",
+  ]);
+  assert.deepEqual(legislativePeriodsBetween("2024-06-01", "2024-12-31"), [
+    "XXVII",
+    "XXVIII",
+  ]);
+  assert.deepEqual(legislativePeriodsBetween("2019-10-23", "2019-10-23"), [
+    "XXVII",
+  ]);
+  assert.deepEqual(legislativePeriodsBetween("1945-12-18", "1945-12-19"), [
+    "IV",
+    "V",
+  ]);
+});
+
 test("president lists read offices, clubs, and terms of both chambers", () => {
   const national = extractNationalCouncilPresidents(
     parseFilterResult({
@@ -4623,4 +4701,471 @@ test("calendar dates reject impossible days", () => {
   assert.equal(isCalendarDate("2025-02-29"), false);
   assert.equal(isCalendarDate("2025-13-01"), false);
   assert.equal(isCalendarDate("2025-1-01"), false);
+});
+
+test("retry delays follow Retry-After and grow without it", () => {
+  configureRequestRetries({});
+  try {
+    const half = () => 0.5;
+    assert.equal(retryDelayMs(1, "2"), 2000);
+    assert.equal(
+      retryDelayMs(
+        1,
+        "Wed, 21 Oct 2026 07:28:05 GMT",
+        half,
+        Date.parse("Wed, 21 Oct 2026 07:28:00 GMT"),
+      ),
+      5000,
+    );
+    // A wait beyond ten seconds makes the request fail at once.
+    assert.equal(retryDelayMs(1, "60"), undefined);
+    assert.equal(retryDelayMs(1, null, half), 500);
+    assert.equal(retryDelayMs(2, null, half), 1500);
+    assert.equal(
+      retryDelayMs(1, null, () => 0),
+      400,
+    );
+    assert.equal(retryDelayMs(3, null, half), undefined);
+  } finally {
+    configureRequestRetries({ baseDelayMs: 0 });
+  }
+});
+
+test("only failed connections count as transient network errors", () => {
+  const coded = (code: string) =>
+    Object.assign(new Error(code), { code }) as Error;
+  assert.equal(
+    isTransientNetworkError(
+      new TypeError("fetch failed", { cause: coded("ECONNRESET") }),
+    ),
+    true,
+  );
+  assert.equal(
+    isTransientNetworkError(
+      new TypeError("fetch failed", {
+        cause: new AggregateError([coded("ECONNREFUSED")]),
+      }),
+    ),
+    true,
+  );
+  assert.equal(
+    isTransientNetworkError(
+      new TypeError("fetch failed", { cause: coded("ENOTFOUND") }),
+    ),
+    false,
+  );
+  assert.equal(
+    isTransientNetworkError(new DOMException("Timeout", "TimeoutError")),
+    false,
+  );
+  assert.equal(isTransientNetworkError(new TypeError("Invalid URL")), false);
+});
+
+test("the table view renders the Markdown of the tools safely", () => {
+  const render = createMarkdownRenderer();
+  const html = render(
+    [
+      "### Stellungnahmen: Klimagesetz <b>",
+      "",
+      "Quelle: https://www.parlament.gv.at/gegenstand/XXVIII/ME/137 (Stand 22.12.2026)",
+      "",
+      "| Nr. | Absender | Stimmen |",
+      "|---|---|---:|",
+      "| 1/SN | [Rittler, Paul \\| Wien \\[Gemeinde\\]](https://www.parlament.gv.at/a/) | 1.234 |",
+      "| 2/SN | <script>alert(1)</script> | [x](javascript:alert(1)) |",
+      "",
+      "- **Stand:** offen",
+    ].join("\n"),
+  );
+  assert.match(html, /^<h3>Stellungnahmen: Klimagesetz &lt;b&gt;<\/h3>/u);
+  assert.match(
+    html,
+    /Quelle: <a href="https:\/\/www\.parlament\.gv\.at\/gegenstand\/XXVIII\/ME\/137" title="https:[^"]+" [^>]*>gegenstand\/XXVIII\/ME\/137<\/a> \(Stand/u,
+  );
+  assert.match(
+    html,
+    /<td><a href="https:\/\/www\.parlament\.gv\.at\/a\/" [^>]*>Rittler, Paul \| Wien \[Gemeinde\]<\/a><\/td><td class="right">1\.234<\/td>/u,
+  );
+  assert.match(html, /<td>&lt;script&gt;alert\(1\)&lt;\/script&gt;<\/td>/u);
+  assert.doesNotMatch(html, /href="javascript/u);
+  assert.match(html, /<ul><li><strong>Stand:<\/strong> offen<\/li><\/ul>$/u);
+});
+
+test("the view script compiles with and without development helpers", () => {
+  const html = tableViewHtml("9.9.9");
+  const script = /<script>([\s\S]*)<\/script>/u.exec(html)?.[1] ?? "";
+  assert.ok(script.includes("ui/initialize"));
+  // Compiles only; running it needs a browser.
+  assert.doesNotThrow(() => new vm.Script(script));
+  const factory = vm.runInNewContext(
+    `var __name = function (target) { return target; }; (${createMarkdownRenderer.toString()})`,
+  ) as typeof createMarkdownRenderer;
+  assert.equal(factory()("| a |\n|---|\n| b |").includes("<td>b</td>"), true);
+});
+
+test("long tables reach the model without links", () => {
+  const rows = Array.from(
+    { length: 31 },
+    (_value, index) =>
+      `| ${index + 1}/SN | [Absender ${index + 1}](https://www.parlament.gv.at/s/${index}/) | https://www.parlament.gv.at/d/${index}.pdf |`,
+  );
+  const markdown = ["| Nr. | Absender | Link |", "|---|---|---|", ...rows].join(
+    "\n",
+  );
+  assert.equal(markdownTableRows(markdown), 31);
+  assert.equal(
+    withoutLinks("[A \\[x\\]](https://a.at/b_(c)) und https://a.at/x |"),
+    "A \\[x\\] und  |",
+  );
+  const result = toAppViewResult({
+    content: [
+      {
+        type: "text",
+        text: JSON.stringify({ total: 31, displayMarkdown: markdown }),
+      },
+    ],
+  });
+  const payload = JSON.parse(
+    (result.content[0] as { text: string }).text,
+  ) as Record<string, unknown>;
+  assert.equal(payload.total, 31);
+  assert.match(String(payload.appView), /This copy has no links/u);
+  assert.doesNotMatch(String(payload.markdownShownInApp), /https:/u);
+  assert.match(
+    String(payload.markdownShownInApp),
+    /\| 31\/SN \| Absender 31 \|/u,
+  );
+  assert.match(
+    (result._meta?.["io.github.austrolink/table-view"] as { markdown: string })
+      .markdown,
+    /\/s\/30\//u,
+  );
+  const error = {
+    content: [{ type: "text" as const, text: "{}" }],
+    isError: true,
+  };
+  assert.equal(toAppViewResult(error), error);
+  const plain = { content: [{ type: "text" as const, text: '{"total":1}' }] };
+  assert.equal(toAppViewResult(plain), plain);
+});
+
+/** A fetch that answers when the test releases it, or fails when aborted. */
+function heldFetch(body: string) {
+  const state = {
+    calls: 0,
+    signals: [] as Array<AbortSignal | undefined>,
+    release: () => undefined as void,
+  };
+  let releaseAll: (() => void) | undefined;
+  const released = new Promise<void>((resolve) => {
+    releaseAll = resolve;
+  });
+  state.release = () => releaseAll?.();
+  const fetch = async (_input: unknown, init?: RequestInit) => {
+    state.calls += 1;
+    const signal = init?.signal ?? undefined;
+    state.signals.push(signal);
+    await new Promise<void>((resolve, reject) => {
+      void released.then(resolve);
+      signal?.addEventListener("abort", () => {
+        reject(signal.reason as Error);
+      });
+    });
+    return new Response(body, {
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+  return { state, fetch: fetch as typeof globalThis.fetch };
+}
+
+test("a cancelled caller does not fail others that wait for the same request", async () => {
+  const originalFetch = globalThis.fetch;
+  const held = heldFetch('{"content":{}}');
+  globalThis.fetch = held.fetch;
+  try {
+    const first = new AbortController();
+    const second = new AbortController();
+    const load = (signal: AbortSignal) =>
+      runWithToolContext({ signal, progress: undefined }, () =>
+        getJsonRecord("/gegenstand/XXVIII/I/1"),
+      );
+    const firstCall = load(first.signal);
+    const secondCall = load(second.signal);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    // The MCP SDK aborts with the text of the client's reason.
+    first.abort("AbortError: This operation was aborted");
+    await assert.rejects(firstCall, { name: "AbortError" });
+    held.state.release();
+    assert.deepEqual(await secondCall, { content: {} });
+    assert.equal(held.state.calls, 1);
+    assert.equal(held.state.signals[0]?.aborted, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("a shared request stops when all its callers cancel", async () => {
+  const originalFetch = globalThis.fetch;
+  const held = heldFetch('{"content":{}}');
+  globalThis.fetch = held.fetch;
+  try {
+    const callers = [new AbortController(), new AbortController()];
+    const calls = callers.map((controller) =>
+      runWithToolContext(
+        { signal: controller.signal, progress: undefined },
+        () => getJsonRecord("/gegenstand/XXVIII/I/2"),
+      ),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    for (const controller of callers) controller.abort("cancelled");
+    for (const call of calls)
+      await assert.rejects(call, { name: "AbortError" });
+    assert.equal(held.state.signals[0]?.aborted, true);
+    // A later call starts a new request.
+    const later = getJsonRecord("/gegenstand/XXVIII/I/2");
+    held.state.release();
+    assert.deepEqual(await later, { content: {} });
+    assert.equal(held.state.calls, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("callers with a larger size limit do not share a smaller request", async () => {
+  const originalFetch = globalThis.fetch;
+  const held = heldFetch("x".repeat(3000));
+  globalThis.fetch = held.fetch;
+  try {
+    const path = "/dokument/XXVIII/NRSITZ/90/large.html";
+    const small = getOfficialHtml(path, 2000);
+    const large = getOfficialHtml(path, 8000);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    held.state.release();
+    await assert.rejects(small, /exceeds the 2000-byte limit/u);
+    assert.equal((await large).length, 3000);
+    assert.equal(held.state.calls, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("mapWithConcurrency starts no new items after a failure", async () => {
+  let started = 0;
+  await assert.rejects(
+    mapWithConcurrency(
+      Array.from({ length: 40 }, (_value, index) => index),
+      8,
+      async (index) => {
+        started += 1;
+        if (index === 3) {
+          await Promise.resolve();
+          throw new Error("item 3 failed");
+        }
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return index;
+      },
+    ),
+    /item 3 failed/u,
+  );
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(started, 8);
+});
+
+test("speech passages end before the presiding officer and skip the heading", () => {
+  const html =
+    "<html><body><p class=randnummer id=15>RN/15</p><p class=_RB>10.12</p>" +
+    "<p>Abgeordneter Thomas Spalt (FPÖ): Danke, Herr Präsident! " +
+    "(Beifall bei der FPÖ. – Abg. Wöginger [ÖVP]: Das passt – euch nicht! – Heiterkeit.) Danke.</p>" +
+    "<p class=_RE>10.16</p><p>Präsident Dr. Walter Rosenkranz: Als Nächste zu Wort gemeldet: " +
+    "Frau Abgeordnete Reiter.</p><p class=autorisierungsstatus>Die angezeigte Rede ist noch nicht autorisiert.</p>" +
+    "</body></html>";
+  const speech = createTranscriptPassageReader(html, { speechOnly: true })(
+    "15",
+  );
+  assert.equal(
+    speech,
+    "Danke, Herr Präsident! (Beifall bei der FPÖ. – Abg. Wöginger [ÖVP]: Das passt – euch nicht! – Heiterkeit.) Danke.",
+  );
+  assert.equal(
+    excludeAttributedInterjections(speech),
+    "Danke, Herr Präsident! (Beifall bei der FPÖ. – Heiterkeit.) Danke.",
+  );
+  assert.match(
+    createTranscriptPassageReader(html)("15"),
+    /Als Nächste zu Wort gemeldet/u,
+  );
+  assert.equal(extractTranscriptPersonMention(speech, "Reiter"), undefined);
+});
+
+test("an anchor at the end of a section reads the speech in the next section", () => {
+  const html =
+    "<div class=WordSection5><p>Präsidentin Doris Bures: Als Erster zu Wort gemeldet ist Herr Klubobmann Lugar. – Bitte.</p>" +
+    '<p class=RB><a name="RU_163806"><span style="display:none">&nbsp;</span></a></p></div>' +
+    "<div class=WordSection6><p class=RB>9.07</p>" +
+    "<p class=StandardRB>Abgeordneter Ing. Robert Lugar (STRONACH): Frau Präsidentin! Hohes Haus!</p>" +
+    "<p class=StandardRE>Das muss aufhören. (Beifall beim Team Stronach.)</p><p class=RE>9.17</p></div>" +
+    "<div class=WordSection7><p>Präsidentin Doris Bures: Zu Wort gemeldet ist Frau Staatssekretärin Duzdar.</p></div>";
+  assert.equal(
+    createTranscriptPassageReader(html)("RU_163806"),
+    "9.07 Abgeordneter Ing. Robert Lugar (STRONACH): Frau Präsidentin! Hohes Haus! Das muss aufhören. (Beifall beim Team Stronach.) 9.17",
+  );
+  assert.equal(
+    createTranscriptPassageReader(html, { speechOnly: true })("RU_163806"),
+    "Frau Präsidentin! Hohes Haus! Das muss aufhören. (Beifall beim Team Stronach.)",
+  );
+});
+
+test("person mentions match the case and all words of the surname", () => {
+  assert.equal(
+    extractTranscriptPersonMention(
+      "Die schwarz-blaue Regierung, schwarz auf weiß.",
+      "Schwarz",
+    ),
+    undefined,
+  );
+  assert.equal(
+    extractTranscriptPersonMention(
+      "Frau Abgeordnete von Künsberg Sarre hat recht, Frau von  Künsberg!",
+      "von Künsberg",
+    )?.occurrences,
+    2,
+  );
+});
+
+test("directory surnames keep their particles", () => {
+  assert.equal(directorySurname("Rosenkranz Walter, Dr."), "Rosenkranz");
+  assert.equal(
+    directorySurname("von Künsberg Sarre Martina, Mag."),
+    "von Künsberg",
+  );
+  assert.equal(
+    directorySurname("Van der Bellen Alexander, Dr."),
+    "Van der Bellen",
+  );
+  assert.equal(
+    directorySurname("Pracher-Hilander Katayun"),
+    "Pracher-Hilander",
+  );
+  assert.equal(directorySurname("von"), undefined);
+});
+
+test("decision outcomes include treaties, a result on the next line, and failed motions", () => {
+  assert.equal(
+    parseDecisionStage(
+      "101. Sitzung des Nationalrates: Genehmigung<br>Dafür: ÖVP, SPÖ, dagegen: FPÖ",
+    ).outcome,
+    "accepted",
+  );
+  const nextLine = parseDecisionStage(
+    "Entschließung 27/AEA<br><b>angenommen</b><br>Dafür: ÖVP, SPÖ, dagegen: FPÖ",
+  );
+  assert.equal(nextLine.decision, "Entschließung 27/AEA angenommen");
+  assert.equal(nextLine.outcome, "accepted");
+  const failed = extractLawRecord(
+    {
+      content: {
+        zitation: "502/A(E)",
+        gp_code: "XXVIII",
+        stages: [
+          {
+            date: "14.10.2026",
+            text: "101. Sitzung des Nationalrates: Antrag, den ablehnenden Ausschussbericht zur Kenntnis zu nehmen: angenommen<br>Dafür: ÖVP, SPÖ, dagegen: FPÖ",
+          },
+        ],
+      },
+    },
+    "/gegenstand/XXVIII/A/502",
+  );
+  assert.equal(
+    failed.steps.find((step) => step.kind === "decision")?.outcome,
+    "rejected",
+  );
+});
+
+test("speeches from the government bench count without a club", () => {
+  const record = {
+    content: {
+      stages: [
+        {
+          reden: {
+            data: {
+              rows: [
+                [
+                  '<a href="/person/1">BM Mag. Norbert Totschnig, MSc (V)</a>',
+                  "Regierungsbank",
+                  [
+                    {
+                      title:
+                        "10:31:56 - Norbert Totschnig, Bundesminister - TOP 1",
+                    },
+                  ],
+                ],
+                [
+                  '<a href="/person/2">BK Mag. Christian Kern (S)</a>',
+                  "Wortmeldung",
+                  [{ title: "Seite 77 des Stenographischen Protokolls" }],
+                ],
+                [
+                  '<a href="/person/3">Thomas Spalt (F)</a>',
+                  "Pro",
+                  [{ title: "10:12:30 - Thomas Spalt (FPÖ) - TOP 1" }],
+                ],
+              ],
+            },
+          },
+        },
+      ],
+    },
+  };
+  assert.deepEqual(
+    extractSessionSpeechIdentities(record).map((speech) => [
+      speech.personId,
+      speech.club,
+      speech.government,
+    ]),
+    [
+      ["1", undefined, true],
+      ["2", undefined, true],
+      ["3", "FPÖ", false],
+    ],
+  );
+});
+
+test("other contributions match the linked person and whole name words", () => {
+  const record = {
+    content: [
+      {
+        zitation: "110/NRSITZ",
+        stages: [
+          {
+            date: "10.12.2026",
+            text: 'Ordnungsruf erteilt an den Abgeordneten <a href="/person/87001">David Stögmüller</a> (1153/GO)',
+            fsth: [{ title: "22:06:38 - Ordnungsruf - TOP 27-29 (RN/212)" }],
+          },
+          {
+            date: "10.12.2026",
+            text: "Wortmeldung des Abgeordneten Hammerl Lukas zur Geschäftsbehandlung",
+            fsth: [{ title: "22:10:00 - Lukas Hammerl (RN/215)" }],
+          },
+        ],
+      },
+    ],
+  };
+  const url = "https://www.parlament.gv.at/gegenstand/XXVIII/NRSITZ/110";
+  assert.equal(
+    extractSessionOtherContributions(
+      record,
+      { personId: "87001", officialName: "Stögmüller David, Mag." },
+      url,
+    ).length,
+    1,
+  );
+  assert.equal(
+    extractSessionOtherContributions(
+      record,
+      { personId: "65219", officialName: "Hammer Lukas, Mag." },
+      url,
+    ).length,
+    0,
+  );
 });

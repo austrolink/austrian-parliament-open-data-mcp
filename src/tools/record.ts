@@ -9,7 +9,8 @@ export function registerRecordTool(server: McpServer): void {
     {
       title: "Get a Parliament record",
       description:
-        "Get an official Parliament detail page as JSON, for example /gegenstand/XXVII/A/709 or /person/88386.",
+        "Use to read an official detail page as JSON when you have its path, for example " +
+        "/gegenstand/XXVII/A/709 or /person/88386.",
       inputSchema: {
         path: z
           .string()

@@ -50,13 +50,13 @@ export function registerCallsToOrderTool(server: McpServer): void {
     {
       title: "Search calls to order",
       description:
-        "List calls to order (Ordnungsrufe) in both chambers over up to ten years, with counts by club, recipient, and presiding " +
-        "officer. displayTable lists every returned call to order: one row per member and sitting in ascending date order, with " +
-        "count, presiding officer, and links to the protocol and the exact transcript passages. Show displayTable directly in " +
-        "the chat answer; do not save it to a file unless the user asks. " +
-        "wording_query reads the call-to-order passage and the preceding passage and shows where an expression occurs; items " +
-        "then contain the excerpts. Read them before you attribute a call to order to the expression. Unreadable passages are " +
-        "listed and do not prove that the expression was absent.",
+        "Use for calls to order (Ordnungsrufe) in both chambers over up to ten years: counts by club, " +
+        "recipient, and presiding officer, and displayTable with one row per member and sitting in date " +
+        "order, with count, presiding officer, and links to the protocol and the transcript passages. Show " +
+        "displayTable in the chat answer; do not save it to a file unless the user asks. wording_query reads " +
+        "the call-to-order passage and the passage before it and shows where an expression occurs; read the " +
+        "excerpts before you attribute a call to order to the expression. Unreadable passages do not prove " +
+        "that the expression was absent.",
       inputSchema: {
         start_date: z.string().describe(START_DATE_TEXT),
         end_date: z.string().describe(END_DATE_TEXT),

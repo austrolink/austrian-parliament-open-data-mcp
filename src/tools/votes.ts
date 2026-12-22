@@ -70,11 +70,12 @@ export function registerVotesTool(server: McpServer): void {
     {
       title: "Search votes and decisions",
       description:
-        "Decisions of the National Council or Federal Council over up to 366 days. kind=decisions (default) lists plenary " +
-        "and committee decisions with outcome and the parties in favor and against, counts per party, and how often each " +
-        "pair of parties voted alike; filter by title words or by a party's position. Federal Council decisions include " +
-        "objections (Einspruch). kind=postponed_motions lists motions that a committee postponed (vertagt), by party. " +
-        "kind=roll_call lists roll-call votes (namentliche Abstimmungen). Show displayTable directly in the chat answer.",
+        "Use for the decisions of the National Council or Federal Council over up to 366 days. kind=decisions " +
+        "(default) lists plenary and committee decisions with outcome, the parties in favor and against, " +
+        "counts per party, and how often each pair of parties voted alike; filter by title words or a party's " +
+        "position. Federal Council decisions include objections (Einspruch). kind=postponed_motions lists " +
+        "motions that a committee postponed (vertagt), by party. kind=roll_call lists roll-call votes " +
+        "(namentliche Abstimmungen). Show displayTable in the chat answer.",
       inputSchema: {
         start_date: z.string().describe(START_DATE_TEXT),
         end_date: z.string().describe(END_DATE_TEXT),
@@ -161,8 +162,20 @@ export function registerVotesTool(server: McpServer): void {
         );
 
       const byParty = new Map<string, { inFavor: number; against: number }>();
+      const knownParties = [
+        ...new Set(
+          decisions.flatMap((entry) => [...entry.inFavor, ...entry.against]),
+        ),
+      ];
       for (const entry of decisions) {
-        for (const name of entry.inFavor) {
+        // A unanimous decision without a party list counts for each party.
+        const inFavor =
+          entry.unanimous &&
+          entry.inFavor.length === 0 &&
+          entry.against.length === 0
+            ? knownParties
+            : entry.inFavor;
+        for (const name of inFavor) {
           const counts = byParty.get(name) ?? { inFavor: 0, against: 0 };
           counts.inFavor += 1;
           byParty.set(name, counts);

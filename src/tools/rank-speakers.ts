@@ -142,9 +142,10 @@ export function registerRankSpeakersTool(server: McpServer): void {
     {
       title: "Rank plenary speakers by club",
       description:
-        "Rank National Council or Federal Council speakers per club over up to 366 days, by their number of speech " +
-        "entries or by their approximate speaking time from the official video timeline. Uses the club recorded for " +
-        "each speech, including no club, includes ties at the cutoff, and reports unclassified entries.",
+        "Use for rankings of who spoke most: ranks National Council or Federal Council speakers per club over " +
+        "up to 366 days by their number of speech entries or by approximate speaking time from the official " +
+        "video timeline. Uses the club of each speech, including no club, includes ties at the cutoff, and " +
+        "reports unclassified entries.",
       inputSchema: {
         start_date: z.string().describe(START_DATE_TEXT),
         end_date: z.string().describe(END_DATE_TEXT),
@@ -210,7 +211,10 @@ export function registerRankSpeakersTool(server: McpServer): void {
       let unclassifiedSpeechRecords = 0;
 
       for (const speech of allSpeechRecords) {
-        if (speech.speaker === undefined || speech.club === undefined) {
+        // Members of the government count without a club, as in the
+        // ranking by speaking time.
+        const club = speech.government ? NO_CLUB : speech.club;
+        if (speech.speaker === undefined || club === undefined) {
           unclassifiedSpeechRecords += 1;
           if (unclassifiedExamples.length < 20) {
             unclassifiedExamples.push({
@@ -221,7 +225,7 @@ export function registerRankSpeakersTool(server: McpServer): void {
           }
           continue;
         }
-        const speakers = clubs.get(speech.club) ?? new Map();
+        const speakers = clubs.get(club) ?? new Map();
         const speakerKey =
           speech.personId ?? normalizeSearchText(speech.speaker);
         const countedSpeaker = speakers.get(speakerKey) ?? {
@@ -231,7 +235,7 @@ export function registerRankSpeakersTool(server: McpServer): void {
         };
         countedSpeaker.speechCount += 1;
         speakers.set(speakerKey, countedSpeaker);
-        clubs.set(speech.club, speakers);
+        clubs.set(club, speakers);
       }
 
       const clubRankings = [...clubs.entries()]

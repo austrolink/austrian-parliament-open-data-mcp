@@ -22,7 +22,7 @@ export const MAX_CALLS_TO_ORDER_WITH_WORDING = 150;
 
 export const DAY_IN_MS = 24 * 60 * 60 * 1000;
 
-export const MAX_TRANSCRIPT_REFERENCES = 5000;
+export const MAX_TRANSCRIPT_DOCUMENTS = 5000;
 
 export const MAX_COMMITTEE_PAGES_PER_SEARCH = 100;
 
@@ -36,3 +36,6 @@ export const END_DATE_TEXT = "Inclusive end date (YYYY-MM-DD).";
 
 export const RECORD_PATH_TEXT =
   "Official relative record path from a search result.";
+
+/** A review period ends at most this many days after the draft arrives. */
+export const REVIEW_LOOKBACK_DAYS = 180;

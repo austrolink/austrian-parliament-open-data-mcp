@@ -10,14 +10,22 @@ import {
   responseCache,
 } from "../src/api/cache.js";
 import { configureRequestRateLimit } from "../src/api/rate-limit.js";
+import { configureRequestRetries } from "../src/api/retry.js";
 import { ElicitRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import type { ElicitResult } from "@modelcontextprotocol/sdk/types.js";
 import { registerParliamentPrompts } from "../src/prompts/index.js";
 import { registerParliamentResources } from "../src/resources/index.js";
+import {
+  APP_MIME_TYPE,
+  APP_VIEW_META_KEY,
+  TABLE_VIEW_URI,
+  UI_EXTENSION_ID,
+} from "../src/presentation/table-view.js";
 import { registerParliamentTools } from "../src/tools/index.js";
 
 configureResponseCache({ directory: undefined });
 configureRequestRateLimit(0);
+configureRequestRetries({ baseDelayMs: 0 });
 
 beforeEach(() => {
   responseCache.clearMemory();
@@ -76,6 +84,8 @@ async function withApi(
   routes: Route[],
   run: (client: Client, requests: RecordedRequest[]) => Promise<void>,
   options: {
+    /** The client supports the MCP Apps extension. */
+    appView?: boolean;
     /** Answers elicitation requests; without it, the client has no forms. */
     elicit?: (
       params: Record<string, unknown>,
@@ -113,7 +123,18 @@ async function withApi(
   await server.connect(serverTransport);
   const client = new Client(
     { name: "test-client", version: "0.0.0" },
-    options.elicit === undefined ? {} : { capabilities: { elicitation: {} } },
+    {
+      capabilities: {
+        ...(options.elicit === undefined ? {} : { elicitation: {} }),
+        ...(options.appView === true
+          ? {
+              extensions: {
+                [UI_EXTENSION_ID]: { mimeTypes: [APP_MIME_TYPE] },
+              },
+            }
+          : {}),
+      },
+    },
   );
   const { elicit } = options;
   if (elicit !== undefined) {
@@ -154,6 +175,120 @@ const peopleDirectory = filterRoute(10400, () => ({
     ["Fürst Susanne, Dr.", "Abgeordnete zum Nationalrat", "/person/35518"],
   ],
 }));
+
+function connectionReset(): Promise<Response> {
+  return Promise.reject(
+    new TypeError("fetch failed", {
+      cause: Object.assign(new Error("socket hang up"), {
+        code: "ECONNRESET",
+      }),
+    }),
+  );
+}
+
+test("requests follow redirects only within the allowed hosts", async () => {
+  await withApi(
+    [
+      (request) =>
+        request.url.pathname === "/gegenstand/XXVII/I/0001"
+          ? new Response(null, {
+              status: 303,
+              headers: { Location: "/gegenstand/XXVII/I/1?json=TRUE" },
+            })
+          : undefined,
+      (request) =>
+        request.url.pathname === "/gegenstand/XXVII/I/2"
+          ? new Response(null, {
+              status: 302,
+              headers: { Location: "https://example.com/gegenstand" },
+            })
+          : undefined,
+      recordRoute("/gegenstand/XXVII/I/1", { content: { title: "Vorlage" } }),
+    ],
+    async (client, requests) => {
+      const moved = await callTool(client, "get_parliament_record", {
+        path: "/gegenstand/XXVII/I/0001",
+      });
+      assert.deepEqual(moved.record, { content: { title: "Vorlage" } });
+
+      const away = await client.callTool({
+        name: "get_parliament_record",
+        arguments: { path: "/gegenstand/XXVII/I/2" },
+      });
+      assert.equal(away.isError, true);
+      assert.match(
+        (away.content as Array<{ text: string }>)[0]?.text ?? "",
+        /not from https:\/\/example\.com/u,
+      );
+      assert.ok(requests.every((request) => request.url.origin === ORIGIN));
+    },
+  );
+});
+
+test("temporary failures of a request are retried", async () => {
+  let attempts = 0;
+  await withApi(
+    [
+      (request) => {
+        if (request.url.pathname !== "/Filter/api/filter/data/10400") {
+          return undefined;
+        }
+        attempts += 1;
+        if (attempts === 1) {
+          return new Response("Busy", {
+            status: 503,
+            headers: { "Retry-After": "0" },
+          });
+        }
+        return attempts === 2 ? connectionReset() : peopleDirectory(request);
+      },
+    ],
+    async (client) => {
+      const result = await callTool(client, "search_parliament_people", {
+        query: "Hammer",
+      });
+      assert.equal(attempts, 3);
+      assert.equal(result.returned, 1);
+    },
+  );
+});
+
+test("a request stops after the last attempt or a permanent error", async () => {
+  const statuses: number[] = [];
+  let status = 503;
+  await withApi(
+    [
+      (request) => {
+        if (request.url.pathname !== "/Filter/api/filter/data/10400") {
+          return undefined;
+        }
+        statuses.push(status);
+        return new Response("Error", { status });
+      },
+    ],
+    async (client) => {
+      const busy = await client.callTool({
+        name: "search_parliament_people",
+        arguments: { query: "Hammer" },
+      });
+      assert.equal(busy.isError, true);
+      assert.match(
+        (busy.content as Array<{ text: string }>)[0]?.text ?? "",
+        /HTTP 503/u,
+      );
+      assert.deepEqual(statuses, [503, 503, 503]);
+
+      statuses.length = 0;
+      status = 404;
+      const missing = await client.callTool({
+        name: "search_parliament_people",
+        arguments: { query: "Fürst" },
+      });
+      assert.equal(missing.isError, true);
+      assert.deepEqual(statuses, [404]);
+    },
+  );
+});
 
 const protocolIndex = filterRoute(211, () => ({
   count: 2,
@@ -620,6 +755,74 @@ test("contribution transcript search keeps structured results when a transcript 
   );
 });
 
+test("contribution transcript search reads every part of a speech", async () => {
+  await withApi(
+    [
+      peopleDirectory,
+      protocolIndex,
+      recordRoute("/gegenstand/XXVIII/NRSITZ/77", {
+        content: {
+          zitation: "77/NRSITZ",
+          einlangen: "2026-05-20T00:00:00",
+          stages: [
+            {
+              date: "20.05.2026",
+              reden: {
+                data: {
+                  rows: [
+                    [
+                      '<a href="/person/65219">Mag. Lukas Hammer (G)</a>',
+                      "Pro",
+                      [
+                        {
+                          title:
+                            "12:27:13 - Lukas Hammer (Grüne) - TOP 2 (RN/48)",
+                          url: "/dokument/XXVIII/NRSITZ/77/part1.html#48",
+                        },
+                        {
+                          title:
+                            "12:40:00 - Lukas Hammer (Grüne) (fortsetzend) - TOP 2 (RN/60)",
+                          url: "/dokument/XXVIII/NRSITZ/77/part2.html#60",
+                        },
+                      ],
+                      null,
+                    ],
+                  ],
+                },
+              },
+            },
+          ],
+        },
+      }),
+      recordRoute("/gegenstand/XXVIII/NRSITZ/79", { content: {} }),
+      documentRoute(
+        "/dokument/XXVIII/NRSITZ/77/part1.html",
+        '<p class="randnummer"><a name="48"></a>48</p><p>Der erste Teil der Rede.</p>',
+      ),
+      documentRoute(
+        "/dokument/XXVIII/NRSITZ/77/part2.html",
+        '<p class="randnummer"><a name="60"></a>60</p><p>Remigration ist ein Kampfbegriff.</p>',
+      ),
+    ],
+    async (client) => {
+      const result = await callTool(client, "search_parliament_contributions", {
+        query: "Remigration",
+        speaker: "Lukas Hammer",
+        start_date: "2026-05-20",
+        end_date: "2026-05-21",
+        search_transcripts: true,
+      });
+      assert.equal(result.transcriptSearchStatus, "complete");
+      assert.deepEqual(
+        (result.items as Array<Record<string, unknown>>).map(
+          (item) => item.protocolUrl,
+        ),
+        [`${ORIGIN}/dokument/XXVIII/NRSITZ/77/part2.html#60`],
+      );
+    },
+  );
+});
+
 test("protocol search sends an inclusive single-day range to the API", async () => {
   await withApi(
     [
@@ -845,8 +1048,9 @@ test("word counts read only the passages that the website search selects", async
         date_range: ["2026-04-30T22:00:00.000Z", "2026-05-31T21:59:59.999Z"],
       });
       const paths = requests.map((request) => request.url.pathname);
+      // Each record shows whether a sitting has single-speech documents.
       assert.ok(paths.includes("/gegenstand/XXVIII/NRSITZ/77"));
-      assert.ok(!paths.includes("/gegenstand/XXVIII/NRSITZ/79"));
+      assert.ok(paths.includes("/gegenstand/XXVIII/NRSITZ/79"));
       assert.ok(
         !paths.includes(
           "/dokument/XXVIII/NRSITZ/77/A_-_12_40_00_00960002.html",
@@ -854,7 +1058,7 @@ test("word counts read only the passages that the website search selects", async
       );
       assert.equal(result.totalOccurrences, 2);
       assert.equal(result.sessionsInRange, 2);
-      assert.equal(result.sessionsLoaded, 1);
+      assert.equal(result.sessionsLoaded, 2);
       assert.equal(result.speechTranscriptsChecked, 1);
       const selection = result.transcriptSelection as Record<string, unknown>;
       assert.equal(selection.method, "website_search");
@@ -862,6 +1066,85 @@ test("word counts read only the passages that the website search selects", async
       const [speaker] = result.speakers as Array<Record<string, unknown>>;
       assert.equal(speaker?.personId, "65219");
       assert.equal(speaker?.count, 2);
+    },
+  );
+});
+
+test("word counts read full protocols that the website search does not find", async () => {
+  await withApi(
+    [
+      peopleDirectory,
+      protocolIndex,
+      prefilterSession77,
+      recordRoute("/gegenstand/XXVIII/NRSITZ/79", {
+        content: {
+          zitation: "79/NRSITZ",
+          einlangen: "2026-05-21T00:00:00",
+          stages: [
+            {
+              date: "21.05.2026",
+              reden: {
+                data: {
+                  rows: [
+                    [
+                      '<a href="/person/35518">Dr. Susanne Fürst (F)</a>',
+                      "Contra",
+                      [
+                        {
+                          title:
+                            "13:00:00 - Susanne Fürst (FPÖ) - TOP 1 (RN/7)",
+                          url: "/dokument/XXVIII/NRSITZ/79/fnameorig_1790000.html#RU_7",
+                        },
+                      ],
+                      null,
+                    ],
+                  ],
+                },
+              },
+            },
+          ],
+        },
+      }),
+      documentRoute(
+        "/dokument/XXVIII/NRSITZ/79/fnameorig_1790000.html",
+        '<div class=WordSection1><p class=RB><a name="RU_7"></a>13.00</p>' +
+          "<p class=StandardRB>Abgeordnete Dr. Susanne Fürst (FPÖ): Remigration ist unser Ziel.</p>" +
+          "<p class=RE>13.05</p><p>Präsident: Remigration ist kein Wort des Vorsitzes.</p></div>",
+      ),
+      hammerPassage,
+      websiteSearchRoute(() =>
+        json({
+          count: 1,
+          rows: [
+            {
+              link: "/dokument/XXVIII/NRSITZ/77/A_-_12_27_13_00960001.html",
+              datetime: "2026-05-19T22:00:00.000Z",
+            },
+          ],
+        }),
+      ),
+    ],
+    async (client) => {
+      const result = await callTool(
+        client,
+        "count_parliament_speech_word_occurrences",
+        {
+          word: "Remigration",
+          start_date: "2026-05-01",
+          end_date: "2026-05-31",
+        },
+      );
+      assert.equal(result.speechTranscriptsChecked, 2);
+      assert.deepEqual(
+        (result.speakers as Array<Record<string, unknown>>).map((speaker) => [
+          speaker.personId,
+          speaker.count,
+        ]),
+        [
+          ["65219", 2],
+          ["35518", 1],
+        ],
+      );
     },
   );
 });
@@ -942,9 +1225,10 @@ test("person mentions search both chambers and return compact matches", async ()
       assert.equal(searchRequest?.body?.["s.sm.query"], "Hammer*");
       assert.equal(searchRequest?.body?.gremium, undefined);
       const matches = result.matches as Array<Record<string, unknown>>;
+      // Hammer's own speech names him only in its heading.
       assert.deepEqual(
         matches.map((match) => match.speaker),
-        ["Dr. Susanne Fürst (F)", "Mag. Lukas Hammer (G)"],
+        ["Dr. Susanne Fürst (F)"],
       );
       const [fuerst] = matches;
       assert.equal(fuerst?.topic, "TOP 2 Bericht");
@@ -1073,22 +1357,26 @@ test("consultation statements return counts, late statements, and a display tabl
           { label: "DATUM", feld_name: "DATUM" },
           { label: "Von", feld_name: "Von" },
           { label: "Nr", feld_name: "Nr" },
+          { label: "Unterstützungen" },
         ],
         rows: [
           [
             "31.10.2026",
             '<a href="/gegenstand/XXVIII/SNME/6870/" target="_blank">Österreichische Landarbeiterkammer (400/SN-137/ME)</a>',
             "400/SN-137/ME",
+            5,
           ],
           [
             "22.09.2026",
             "Nicht-öffentliche Stellungnahme (4/SN-137/ME)",
             "4/SN-137/ME",
+            0,
           ],
           [
             "21.09.2026",
             '<a href="/gegenstand/XXVIII/SNME/6202/" target="_blank">Rittler, Paul | Wien (1/SN-137/ME)</a>',
             "1/SN-137/ME",
+            70,
           ],
         ],
       })),
@@ -1134,13 +1422,22 @@ test("consultation statements return counts, late statements, and a display tabl
         lines[2] ?? "",
         /^Quelle: https:\/\/www\.parlament\.gv\.at\/gegenstand\/XXVIII\/ME\/137 \(Stand \d{2}\.\d{2}\.\d{4}\)$/u,
       );
-      assert.deepEqual(lines.slice(4), [
+      assert.deepEqual(lines.slice(4, 9), [
         "| Nr. | Datum | Absender | Link |",
         "|---|---|---|---|",
         `| 1/SN | 21.09.2026 | Rittler, Paul \\| Wien | ${ORIGIN}/gegenstand/XXVIII/SNME/6202/ |`,
         "| 4/SN | 22.09.2026 | Nicht-öffentliche Stellungnahme |  |",
         `| 400/SN | 31.10.2026 | Österreichische Landarbeiterkammer | ${ORIGIN}/gegenstand/XXVIII/SNME/6870/ |`,
       ]);
+      assert.deepEqual(
+        (result.mostSupported as Array<Record<string, unknown>>).map(
+          (statement) => [statement.number, statement.supports],
+        ),
+        [
+          ["1/SN", 70],
+          ["400/SN", 5],
+        ],
+      );
 
       const filtered = await callTool(
         client,
@@ -1152,12 +1449,82 @@ test("consultation statements return counts, late statements, and a display tabl
         },
       );
       assert.equal((filtered.statements as Record<string, unknown>).shown, 1);
+      // The most-supported table uses the same filter as the list.
+      assert.deepEqual(
+        (filtered.mostSupported as Array<Record<string, unknown>>).map(
+          (statement) => statement.number,
+        ),
+        ["400/SN"],
+      );
+      assert.doesNotMatch(String(filtered.displayMarkdown), /Rittler/u);
       assert.match(
         String(filtered.displayMarkdown),
         /Filter: nur öffentliche Stellungnahmen, Absender enthält „landarbeiter“/u,
       );
     },
   );
+});
+
+test("a client with MCP Apps sees the statement table in the app view", async () => {
+  const routes = [
+    draftRecord,
+    filterRoute(142, () => ({
+      count: 1,
+      header: [
+        { label: "DATUM", feld_name: "DATUM" },
+        { label: "Von", feld_name: "Von" },
+        { label: "Nr", feld_name: "Nr" },
+      ],
+      rows: [
+        [
+          "21.09.2026",
+          '<a href="/gegenstand/XXVIII/SNME/6202/" target="_blank">Rittler, Paul | Wien (1/SN-137/ME)</a>',
+          "1/SN-137/ME",
+        ],
+      ],
+    })),
+  ];
+  const args = { record: "137/ME", legislative_period: "XXVIII" };
+  await withApi(
+    routes,
+    async (client) => {
+      const { tools } = await client.listTools();
+      const statements = tools.find(
+        (tool) => tool.name === "get_parliament_consultation_statements",
+      );
+      assert.deepEqual(statements?._meta?.ui, { resourceUri: TABLE_VIEW_URI });
+      const view = await client.readResource({ uri: TABLE_VIEW_URI });
+      const html = view.contents[0] as { mimeType?: string; text?: string };
+      assert.equal(html.mimeType, APP_MIME_TYPE);
+      assert.match(html.text ?? "", /ui\/initialize/u);
+
+      const result = await client.callTool({
+        name: "get_parliament_consultation_statements",
+        arguments: args,
+      });
+      const payload = JSON.parse(
+        (result.content as Array<{ text: string }>)[0]?.text ?? "{}",
+      ) as Record<string, unknown>;
+      assert.equal(payload.displayMarkdown, undefined);
+      assert.match(String(payload.appView), /Do not repeat the table/u);
+      assert.match(String(payload.markdownShownInApp), /\| 1\/SN \|/u);
+      const meta = result._meta?.[APP_VIEW_META_KEY] as { markdown: string };
+      assert.match(meta.markdown, /SNME\/6202/u);
+      assert.equal(result.structuredContent, undefined);
+    },
+    { appView: true },
+  );
+  await withApi(routes, async (client) => {
+    const result = await client.callTool({
+      name: "get_parliament_consultation_statements",
+      arguments: args,
+    });
+    const payload = JSON.parse(
+      (result.content as Array<{ text: string }>)[0]?.text ?? "{}",
+    ) as Record<string, unknown>;
+    assert.match(String(payload.displayMarkdown), /\| 1\/SN \|/u);
+    assert.equal(result._meta?.[APP_VIEW_META_KEY], undefined);
+  });
 });
 
 test("protocol search reaches the Federal Assembly over its whole history", async () => {
@@ -1252,8 +1619,15 @@ test("inquiry search counts overdue inquiries and answer days per addressee", as
     { label: "Fraktion", feld_name: "FRAK_CODE" },
     { label: "GP", feld_name: "GP_CODE" },
   ];
+  let answersFail = false;
   await withApi(
     [
+      (request) =>
+        answersFail &&
+        request.url.pathname === "/Filter/api/filter/data/101" &&
+        request.body?.DOKTYP?.includes("AB") === true
+          ? new Response(null, { status: 404 })
+          : undefined,
       filterRoute(10400, () => ({
         count: 3,
         header: [{ label: "Name" }, { label: "Funktion" }, { label: "link" }],
@@ -1377,7 +1751,7 @@ test("inquiry search counts overdue inquiries and answer days per addressee", as
         answered: 1,
         open: 2,
         overdue: 1,
-        answerRate: "33 %",
+        answerRate: "50 %",
         averageAnswerDays: 61,
       });
       assert.equal(presidency?.addressee, "Rosenkranz Walter, Dr.");
@@ -1391,6 +1765,19 @@ test("inquiry search counts overdue inquiries and answer days per addressee", as
       assert.equal(item?.number, "2/J");
       assert.equal(item?.status, "overdue");
       assert.deepEqual(item?.askers, ["Hammer Lukas, Mag."]);
+
+      answersFail = true;
+      responseCache.clearMemory();
+      const withoutAnswers = await callTool(
+        client,
+        "search_parliament_inquiries",
+        { start_date: "2025-11-01", end_date: "2026-10-31" },
+      );
+      assert.equal(withoutAnswers.total, 4);
+      assert.match(
+        String((withoutAnswers.warnings as string[])[0]),
+        /^Answer dates:/u,
+      );
     },
   );
 });
@@ -1822,6 +2209,54 @@ test("law status follows a draft to the bill, the decisions, and the gazette", a
     assert.equal(ris?.url.searchParams.get("Applikation"), "BgblAuth");
   });
 
+  // After the publication, the record names the gazette.
+  const published = recordRoute("/gegenstand/XXVIII/I/625", {
+    content: {
+      title: "Strafvollzugsnovelle 2026",
+      zitation: "625 d.B.",
+      ityp: "I",
+      gp_code: "XXVIII",
+      einlangen: "2026-09-22T00:00:00",
+      status: {
+        bgbllinks: [
+          {
+            title: "Bundesgesetzblatt I Nr. 91/2026",
+            link: "http://www.ris.bka.gv.at/Dokument.wxe?Abfrage=BgblAuth&Dokumentnummer=BGBLA_2026_I_91",
+          },
+        ],
+      },
+      phase: [
+        {
+          name: "Plenarberatungen NR",
+          stages: [
+            {
+              date: "14.10.2026",
+              text: "101. Sitzung des Nationalrates: Gesetzesvorschlag in dritter Lesung <b>angenommen</b><br>Dafür: ÖVP, SPÖ, dagegen: FPÖ",
+            },
+          ],
+        },
+      ],
+    },
+  });
+  responseCache.clearMemory();
+  await withApi([published, ...routes], async (client, requests) => {
+    const result = await callTool(client, "get_parliament_law_status", {
+      record: "625 d.B.",
+    });
+    assert.equal(
+      (result.gazette as Record<string, unknown>).number,
+      "BGBl. I Nr. 91/2026",
+    );
+    const risRequests = requests.filter(
+      (request) => request.url.hostname === "data.bka.gv.at",
+    );
+    assert.deepEqual(
+      risRequests.map((request) => request.url.searchParams.get("Bgblnummer")),
+      ["BGBl. I Nr. 91/2026"],
+    );
+  });
+
+  responseCache.clearMemory();
   await withApi(routes, async (client, requests) => {
     const result = await callTool(client, "get_parliament_law_status", {
       gazette: "91/2026",
@@ -2045,7 +2480,7 @@ test("participation search keeps an item when its record fails", async () => {
         ),
         ["3/PET"],
       );
-      assert.equal(result.failedRecords, 1);
+      assert.equal(result.failedReads, 1);
       assert.match(
         String((result.warnings as string[])[0]),
         /^Record 3\/PET:/u,
@@ -2235,6 +2670,49 @@ test("term history narrows the period to the earliest documents", async () => {
   );
 });
 
+test("term history finds the earliest document among more than one page of hits", async () => {
+  const documents = Array.from({ length: 60 }, (_, index) => ({
+    datetime: new Date(
+      Date.UTC(2001, 3, 1 + Math.floor(index / 2), 10),
+    ).toISOString(),
+    title: `Anfrage ${index + 1}`,
+    link: `/gegenstand/XXI/J/${index + 1}`,
+  }));
+  await withApi(
+    [
+      (request) => {
+        if (request.url.pathname !== "/Filter/api/filterform/vts/data") {
+          return undefined;
+        }
+        const body = request.body as unknown as { date_range?: string[] };
+        const [start = "", end = "9999"] = body.date_range ?? [];
+        const matching = documents
+          .filter(
+            (document) =>
+              document.datetime >= start && document.datetime <= end,
+          )
+          .sort((left, right) => right.datetime.localeCompare(left.datetime));
+        const pageSize = Number(request.url.searchParams.get("pagesize"));
+        return json({
+          count: matching.length,
+          rows: matching.slice(0, pageSize).map((document) => ({
+            ...document,
+            category: ["Verhandlungsgegenstände"],
+          })),
+        });
+      },
+    ],
+    async (client) => {
+      const result = await callTool(client, "get_parliament_term_history", {
+        term: "Remigration",
+      });
+      assert.equal(result.total, 60);
+      const earliest = result.earliest as Array<Record<string, unknown>>;
+      assert.equal(earliest[0]?.date, "2001-04-01");
+    },
+  );
+});
+
 test("investigative committee search keeps quote hits of the committee's protocols", async () => {
   await withApi(
     [
@@ -2328,6 +2806,67 @@ test("investigative committee search keeps quote hits of the committee's protoco
       const markdown = String(result.displayMarkdown);
       assert.match(markdown, /\| 04\.06\.2024 \| René Benko \| \[979\/KOMM\]/u);
       assert.match(markdown, /beendet 03\.07\.2024/u);
+    },
+  );
+});
+
+test("record datasets keep their record type", async () => {
+  await withApi(
+    [
+      filterRoute(101, () => ({
+        count: 0,
+        header: [{ label: "Datum", feld_name: "Datum" }],
+        rows: [],
+      })),
+    ],
+    async (client, requests) => {
+      const bills = await callTool(client, "search_parliament_open_data", {
+        dataset: "government_bills",
+        filters: { GP_CODE: ["XXVII"] },
+      });
+      const expected = { GP_CODE: ["XXVII"], NRBR: ["NR"], VHG: ["RV"] };
+      assert.deepEqual(requests[0]?.body, expected);
+      assert.deepEqual(bills.filters, expected);
+
+      const other = await client.callTool({
+        name: "search_parliament_open_data",
+        arguments: { dataset: "government_bills", filters: { VHG: ["ANTR"] } },
+      });
+      assert.equal(other.isError, true);
+      assert.match(
+        (other.content as Array<{ text: string }>)[0]?.text ?? "",
+        /contains only VHG RV/u,
+      );
+      assert.equal(requests.length, 1);
+    },
+  );
+});
+
+test("dates without a legislative period select the periods of the dates", async () => {
+  const empty = {
+    count: 0,
+    header: [{ label: "Datum", feld_name: "Datum" }],
+    rows: [],
+  };
+  await withApi(
+    [filterRoute(143, () => empty), filterRoute(101, () => empty)],
+    async (client, requests) => {
+      await callTool(client, "search_parliament_consultations", {
+        deadline_from: "2024-12-01",
+        deadline_to: "2024-12-31",
+      });
+      assert.deepEqual(requests[0]?.body?.GP_CODE, ["XXVII", "XXVIII"]);
+      responseCache.clearMemory();
+      await callTool(client, "search_parliament_consultations", {
+        deadline_from: "2024-09-01",
+      });
+      assert.deepEqual(requests.at(-1)?.body?.GP_CODE, ["XXVII", "XXVIII"]);
+      await callTool(client, "search_parliament_expert_information", {
+        source: "audit_court",
+        start_date: "2023-01-01",
+        end_date: "2023-12-31",
+      });
+      assert.equal(requests.at(-1)?.body?.GP_CODE, undefined);
     },
   );
 });

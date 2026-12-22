@@ -8,6 +8,7 @@ import {
 } from "../domain/people.js";
 import { getSessionTargets } from "../domain/sessions.js";
 import {
+  scanFailureFields,
   scanTranscripts,
   transcriptSelectionSummary,
 } from "../domain/transcript-scan.js";
@@ -17,7 +18,7 @@ import {
 } from "../domain/transcripts.js";
 import {
   END_DATE_TEXT,
-  MAX_TRANSCRIPT_REFERENCES,
+  MAX_TRANSCRIPT_DOCUMENTS,
   MEDIA_REVIEW_NOTE,
   START_DATE_TEXT,
 } from "../shared/constants.js";
@@ -30,10 +31,10 @@ export function registerCountWordOccurrencesTool(server: McpServer): void {
     {
       title: "Count a word in plenary speeches",
       description:
-        "Count case-insensitive whole-word uses of one word in the speech transcripts of National Council or Federal Council " +
-        "members over up to 366 days. " +
-        "Returns totals per member and each matching speech with date, session, time, count, and transcript link. " +
-        "Transcript text only; no audio or video review.",
+        "Use to count how often members said one word in the plenary speeches of the National Council or " +
+        "Federal Council over up to 366 days (case-insensitive whole words). Returns totals per member and " +
+        "each matching speech with date, session, time, count, and transcript link. Transcript text only; no " +
+        "audio or video review.",
       inputSchema: {
         word: z
           .string()
@@ -72,8 +73,11 @@ export function registerCountWordOccurrencesTool(server: McpServer): void {
         startDate: start_date,
         endDate: end_date,
         prefilter: { terms: word, chamber },
-        includeReference: (reference) => memberIds.has(reference.personId),
-        maxReferences: MAX_TRANSCRIPT_REFERENCES,
+        // A former member who speaks as a minister does not speak as a member.
+        includeReference: (reference) =>
+          memberIds.has(reference.personId) && !reference.government,
+        maxDocuments: MAX_TRANSCRIPT_DOCUMENTS,
+        speechOnly: true,
         inspect: (reference, passage) => {
           const count = countWordOccurrences(
             excludeAttributedInterjections(passage),
@@ -153,6 +157,7 @@ export function registerCountWordOccurrencesTool(server: McpServer): void {
           0,
         ),
         speakersWithMatches: rankedSpeakers.length,
+        ...scanFailureFields(scan.failures),
         returnedSpeakers: Math.min(max_results, rankedSpeakers.length),
         mediaReviewStatus: "not reviewed",
         mediaReviewNote: MEDIA_REVIEW_NOTE,

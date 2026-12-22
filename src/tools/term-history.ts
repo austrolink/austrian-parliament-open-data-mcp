@@ -25,9 +25,10 @@ export function registerTermHistoryTool(server: McpServer): void {
     {
       title: "Find the earliest use of a term",
       description:
-        "Find the earliest Parliament documents that contain a word or phrase (from 1918, including scanned " +
-        "documents), and count the documents per decade. Restrict to categories such as protocols to find the first " +
-        "use in a plenary debate. Show displayMarkdown directly in the chat answer.",
+        "Use to find since when, or in which document first, a word or phrase appears in Parliament documents " +
+        "(from 1918, including scanned documents), with the number of documents per decade. Restrict to " +
+        "categories such as protocols for the first use in a plenary debate. Show displayMarkdown in the chat " +
+        "answer.",
       inputSchema: {
         term: z.string().min(2).max(120).describe("Word or phrase."),
         match: z.enum(["phrase", "all"]).default("phrase"),

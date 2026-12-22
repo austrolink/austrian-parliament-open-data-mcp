@@ -60,8 +60,11 @@ async function withDetails(
   if (record === undefined) return { ...item, record, result: undefined };
   const result =
     item.kind === "popular_initiative" && record.documentPath !== undefined
-      ? await getPopularInitiativeResult(record.documentPath).catch(
-          () => undefined,
+      ? await optionalPart(
+          getPopularInitiativeResult(record.documentPath),
+          undefined,
+          `Result of ${item.number}`,
+          warnings,
         )
       : undefined;
   return { ...item, record, result };
@@ -79,10 +82,10 @@ export function registerParticipationTool(server: McpServer): void {
     {
       title: "Search citizens' initiatives, petitions, and popular initiatives",
       description:
-        "List parliamentary citizens' initiatives (Bürgerinitiativen) and petitions with their online supports, " +
-        "statements, participations in the last 30 days, sponsor, and treatment status; or popular initiatives " +
-        "(Volksbegehren) with the valid entries and turnout that the Federal Electoral Board found. Sort by supports, " +
-        "date, or trend. Show displayMarkdown directly in the chat answer.",
+        "Use for citizens' initiatives (Bürgerinitiativen), petitions, or popular initiatives " +
+        "(Volksbegehren): online supports, statements, participations in the last 30 days, sponsor, and " +
+        "status; for popular initiatives, the valid entries and turnout. Sort by supports, date, or trend. " +
+        "Show displayMarkdown in the chat answer.",
       inputSchema: {
         kind: z
           .enum([
@@ -255,7 +258,7 @@ export function registerParticipationTool(server: McpServer): void {
             }),
         ...(warnings.length === 0
           ? {}
-          : { warnings: warnings.slice(0, 5), failedRecords: warnings.length }),
+          : { warnings: warnings.slice(0, 5), failedReads: warnings.length }),
         items: shown.map((item) => ({
           number: item.number,
           title: item.title,

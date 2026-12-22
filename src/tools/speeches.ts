@@ -38,14 +38,14 @@ export function registerSpeechesTool(server: McpServer): void {
     {
       title: "Search parliamentary speeches",
       description:
-        "Find a person's plenary speeches and other named contributions (calls to order, procedural statements, oral questions) " +
-        "in both chambers over up to ten years. Use this instead of per-session lookups. Results include transcript and video links; " +
-        "transcript links are checked for reachability. The response reconciles the speeches with the official speech list and returns " +
-        "listed speeches that are missing from session records in speechesOnlyInOfficialList. Set include_related_activity for a " +
-        "person's wider parliamentary work; committee records do not prove attendance or speech. For what other speakers call " +
-        "the person, use search_parliament_person_mentions. Each speech shows the official AI-assistance marker; for AI questions, " +
-        "consider marked and unmarked speeches, because a missing marker does not prove that no AI was used. " +
-        "No audio or video review: links are not evidence of delivery, gestures, or audience reactions.",
+        "Use for a person's plenary speeches and other named contributions (calls to order, procedural " +
+        "statements, oral questions) in both chambers over up to ten years, instead of per-session lookups. " +
+        "Results include checked transcript links, video links, and speechesOnlyInOfficialList for listed " +
+        "speeches that are missing from session records. Set include_related_activity for wider parliamentary " +
+        "work; committee records do not prove attendance or speech. For what other speakers call the person, " +
+        "use search_parliament_person_mentions. Each speech shows the official AI-assistance marker; a " +
+        "missing marker does not prove that no AI was used. No audio or video review: links do not prove " +
+        "delivery, gestures, or audience reactions.",
       inputSchema: {
         speaker: z
           .string()
@@ -144,8 +144,7 @@ export function registerSpeechesTool(server: McpServer): void {
             ),
             otherContributions: extractSessionOtherContributions(
               record,
-              speaker,
-              person.officialName,
+              person,
               url,
             ).filter((contribution) => {
               const protocolUrl = contribution.protocolUrl;

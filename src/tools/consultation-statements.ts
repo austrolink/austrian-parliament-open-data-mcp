@@ -19,9 +19,9 @@ export function registerConsultationStatementsTool(server: McpServer): void {
     {
       title: "Get statements on a draft or bill",
       description:
-        "List all statements (Stellungnahmen) on a ministerial draft (ME) or another record with statements, with number, " +
-        "date, sender, and link; non-public statements have no link. Returns counts and the statements after the end of the " +
-        "review period. Show displayMarkdown unchanged in the chat answer; do not save it to a file unless the user asks.",
+        "Use to list all statements (Stellungnahmen) on a ministerial draft (ME) or another record: number, " +
+        "date, sender, and link (none for non-public statements), with counts and the late statements. Show " +
+        "displayMarkdown unchanged in the chat answer; do not save it to a file unless the user asks.",
       inputSchema: {
         record: z
           .string()
@@ -95,7 +95,8 @@ export function registerConsultationStatementsTool(server: McpServer): void {
         .filter(Boolean)
         .join(", ");
       const today = viennaDate();
-      const mostSupported = mostSupportedStatements(statements);
+      // Both tables show the statements that the filter selects.
+      const mostSupported = mostSupportedStatements(shown);
 
       return textResult({
         source: record.url,

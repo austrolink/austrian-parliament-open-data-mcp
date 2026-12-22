@@ -101,11 +101,11 @@ export function registerTransparencyTool(server: McpServer): void {
     {
       title: "Search declared positions and income categories",
       description:
-        "Search the declarations of all current members of the National Council and the Federal Council under the " +
-        "Unvereinbarkeits- und Transparenz-Gesetz: leading positions in companies (for example supervisory boards), " +
-        "other paid activities, leading honorary positions, and income categories by year. Filter by words, " +
-        "category, club, person, or minimum income category. The result counts members by club; the table of " +
-        "matching members is in displayMarkdown. Show displayMarkdown directly in the chat answer.",
+        "Use for the declarations of the current members of both chambers under the Unvereinbarkeits- und " +
+        "Transparenz-Gesetz: leading positions in companies (for example supervisory boards), other paid " +
+        "activities, leading honorary positions, and income categories by year. Filter by words, category, " +
+        "club, person, or minimum income category. The result counts members by club; the table of matching " +
+        "members is in displayMarkdown. Show displayMarkdown in the chat answer.",
       inputSchema: {
         query: z
           .string()

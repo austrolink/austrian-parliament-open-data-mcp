@@ -15,7 +15,11 @@ import {
 } from "../domain/people.js";
 import { END_DATE_TEXT, START_DATE_TEXT } from "../shared/constants.js";
 import { validateDateRange } from "../shared/dates.js";
-import { normalizeSearchText, textResult } from "../shared/values.js";
+import {
+  normalizeSearchText,
+  optionalPart,
+  textResult,
+} from "../shared/values.js";
 
 /** Presidents and committee chairs answer inquiries of type JPR. */
 function presidingOfficerIds(
@@ -47,10 +51,11 @@ export function registerInquiriesTool(server: McpServer): void {
     {
       title: "Search written inquiries and answers",
       description:
-        "Search written parliamentary inquiries (schriftliche Anfragen) of the National Council or Federal Council over up " +
-        "to 366 days, with their answers. Filter by asking member, addressed minister or ministry, party, status (open, " +
-        "overdue past the two-month deadline, answered, urgent), and title words. Returns counts, statistics per addressee " +
-        "with answer rate and average answer days, and the inquiries with links to the answers.",
+        "Use for written parliamentary inquiries (schriftliche Anfragen) of the National Council or Federal " +
+        "Council over up to 366 days, with their answers. Filter by asking member, addressed minister or " +
+        "ministry, party, status (open, overdue after the two-month deadline, answered, urgent), and title " +
+        "words. Returns counts, the answer rate and average answer days per addressee, and the inquiries with " +
+        "links to the answers.",
       inputSchema: {
         start_date: z.string().describe(START_DATE_TEXT),
         end_date: z.string().describe(END_DATE_TEXT),
@@ -125,6 +130,7 @@ export function registerInquiriesTool(server: McpServer): void {
       const addresseeIds = new Set(
         addresseeRoles?.map((role) => role.personId),
       );
+      const warnings: string[] = [];
       const [inquiries, answerDates] = await Promise.all([
         getInquiries({
           startDate: start_date,
@@ -135,11 +141,16 @@ export function registerInquiriesTool(server: McpServer): void {
             (addresseeIds.size === 1 ? [...addresseeIds][0] : undefined),
           party: party?.toUpperCase(),
         }),
-        getAnswerDates(
-          start_date,
-          [addDays(end_date, ANSWER_WINDOW_DAYS), today].sort()[0] ?? today,
-          chamber,
-        ).catch(() => new Map<string, string>()),
+        optionalPart(
+          getAnswerDates(
+            start_date,
+            [addDays(end_date, ANSWER_WINDOW_DAYS), today].sort()[0] ?? today,
+            chamber,
+          ),
+          new Map<string, string>(),
+          "Answer dates",
+          warnings,
+        ),
       ]);
       const names = peopleNamesById(people);
       const presidingIds = presidingOfficerIds(people);
@@ -293,11 +304,15 @@ export function registerInquiriesTool(server: McpServer): void {
         overdue: count(({ overdue }) => overdue),
         urgent: count(({ inquiry }) => inquiry.status === "urgent"),
         deadlineNote:
-          "Ministers must answer written inquiries within two months. Urgent inquiries (Dringliche Anfragen) are answered orally in the sitting.",
+          "Ministers must answer written inquiries within two months. Urgent inquiries (Dringliche Anfragen) are answered orally in the sitting. The answer rate counts only inquiries that are due: answered / (answered + overdue).",
         byAddressee: [...byAddressee.values()]
           .map(({ answerDays, ...entry }) => ({
             ...entry,
-            answerRate: `${((100 * entry.answered) / Math.max(1, entry.inquiries)).toFixed(0)} %`,
+            ...(entry.answered + entry.overdue === 0
+              ? {}
+              : {
+                  answerRate: `${((100 * entry.answered) / (entry.answered + entry.overdue)).toFixed(0)} %`,
+                }),
             ...(answerDays.length === 0
               ? {}
               : {
@@ -313,6 +328,7 @@ export function registerInquiriesTool(server: McpServer): void {
           .sort((left, right) => right.inquiries - left.inquiries),
         returned: Math.min(max_results, sorted.length),
         inquiries: sorted.slice(0, max_results).map(item),
+        ...(warnings.length === 0 ? {} : { warnings }),
       });
     },
   );

@@ -53,10 +53,10 @@ export function registerSpecialDebatesTool(server: McpServer): void {
     {
       title: "Search special debates",
       description:
-        "List the special debates of National Council or Federal Council sittings in a period: current hours (Aktuelle " +
-        "Stunde) and EU hours with their topic and requesting club, question times with the minister, urgent inquiries " +
-        "and motions (Dringliche), short debates, and statements. Filter by kind, club, or words. Show displayMarkdown " +
-        "directly in the chat answer.",
+        "Use for the special debates of National Council or Federal Council sittings in a period: current " +
+        "hours (Aktuelle Stunde) and EU hours with topic and requesting club, question times with the " +
+        "minister, urgent inquiries and motions (Dringliche), short debates, and statements. Filter by kind, " +
+        "club, or words. Show displayMarkdown in the chat answer.",
       inputSchema: {
         start_date: z.string().describe(START_DATE_TEXT),
         end_date: z.string().describe(END_DATE_TEXT),

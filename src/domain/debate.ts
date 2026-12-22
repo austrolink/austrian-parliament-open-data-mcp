@@ -271,7 +271,7 @@ export function parseReactions(text: string): SpeechReactions {
 export async function getTurnTranscript(path: string): Promise<string> {
   const [documentPath = path, fragment] = path.split("#");
   const html = await getOfficialHtml(documentPath);
-  return createTranscriptPassageReader(html)(fragment);
+  return createTranscriptPassageReader(html, { speechOnly: true })(fragment);
 }
 
 export type SpecialDebateKind =
@@ -359,6 +359,8 @@ export interface TermHistory {
 export const TERM_HISTORY_START = "1918-01-01";
 /** The search narrows the period until it is at most this many days. */
 const EARLIEST_WINDOW_DAYS = 45;
+/** The earliest documents come from one page of this many hits. */
+const EARLIEST_PAGE_SIZE = 50;
 
 function daysBetween(start: string, end: string): number {
   return Math.round((Date.parse(end) - Date.parse(start)) / 86_400_000);
@@ -375,35 +377,48 @@ export async function getTermHistory(
   const today = viennaDate();
   const count = async (startDate: string, endDate: string) =>
     (await searchWebsite({ ...options, startDate, endDate }, 1, 1)).total;
-  const decadeStarts: number[] = [];
+  const decadeRanges: Array<{ decade: string; start: string; end: string }> =
+    [];
   for (
     let year = Number(TERM_HISTORY_START.slice(0, 4)) - 8;
     year <= Number(today.slice(0, 4));
     year += 10
   ) {
-    decadeStarts.push(year);
+    const end = `${year + 9}-12-31`;
+    decadeRanges.push({
+      decade: `${year}er`,
+      start: `${Math.max(year, 1918)}-01-01`,
+      end: end < today ? end : today,
+    });
   }
   const [total, decades] = await Promise.all([
     count(TERM_HISTORY_START, today),
     withDecades
       ? Promise.all(
-          decadeStarts.map(async (year) => {
-            const start = `${Math.max(year, 1918)}-01-01`;
-            const end =
-              `${year + 9}-12-31` < today ? `${year + 9}-12-31` : today;
-            return { decade: `${year}er`, count: await count(start, end) };
-          }),
+          decadeRanges.map(async (range) => ({
+            ...range,
+            count: await count(range.start, range.end),
+          })),
         )
       : Promise.resolve([]),
   ]);
   if (total === 0) return { total, earliest: [], window: undefined, decades };
 
-  let low = TERM_HISTORY_START;
-  let high = today;
-  while (daysBetween(low, high) > EARLIEST_WINDOW_DAYS) {
+  // The search halves the period that holds the earliest hit. One page must
+  // hold all hits of the last period, because the hits have no date order.
+  const firstDecade = decades.find((decade) => decade.count > 0);
+  let low = firstDecade?.start ?? TERM_HISTORY_START;
+  let high = firstDecade?.end ?? today;
+  let hitsInWindow = firstDecade?.count ?? total;
+  while (
+    daysBetween(low, high) > EARLIEST_WINDOW_DAYS ||
+    (hitsInWindow > EARLIEST_PAGE_SIZE && low < high)
+  ) {
     const middle = addDays(low, Math.floor(daysBetween(low, high) / 2));
-    if ((await count(low, middle)) > 0) {
+    const firstHalf = await count(low, middle);
+    if (firstHalf > 0) {
       high = middle;
+      hitsInWindow = firstHalf;
     } else {
       low = addDays(middle, 1);
     }
@@ -411,7 +426,7 @@ export async function getTermHistory(
   const { hits } = await searchWebsite(
     { ...options, startDate: low, endDate: high },
     1,
-    50,
+    EARLIEST_PAGE_SIZE,
   );
   return {
     total,
@@ -419,6 +434,8 @@ export async function getTermHistory(
       .sort((left, right) => (left.date ?? "").localeCompare(right.date ?? ""))
       .slice(0, 5),
     window: { start: low, end: high },
-    decades: decades.filter((decade) => decade.count > 0),
+    decades: decades
+      .filter((decade) => decade.count > 0)
+      .map(({ decade, count: hits }) => ({ decade, count: hits })),
   };
 }

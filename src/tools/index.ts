@@ -1,4 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { withAppView } from "../shared/app-view.js";
 import { withToolContext } from "../shared/tool-context.js";
 import { registerCountWordOccurrencesTool } from "./count-word-occurrences.js";
 import { registerOpenDataTool } from "./open-data.js";
@@ -32,8 +33,28 @@ import { registerDebateTool } from "./debate.js";
 import { registerSpecialDebatesTool } from "./special-debates.js";
 import { registerTermHistoryTool } from "./term-history.js";
 
+/** Tools whose results have a Markdown table in displayMarkdown or displayTable. */
+const TABLE_TOOLS: ReadonlySet<string> = new Set([
+  "analyze_parliament_debate",
+  "get_parliament_committee",
+  "get_parliament_composition",
+  "get_parliament_consultation_statements",
+  "get_parliament_history",
+  "get_parliament_investigative_committee",
+  "get_parliament_law_status",
+  "get_parliament_overview",
+  "get_parliament_person_profile",
+  "get_parliament_term_history",
+  "search_parliament_calls_to_order",
+  "search_parliament_expert_information",
+  "search_parliament_participation",
+  "search_parliament_special_debates",
+  "search_parliament_transparency",
+  "search_parliament_votes",
+]);
+
 export function registerParliamentTools(server: McpServer): void {
-  const tools = withToolContext(server);
+  const tools = withAppView(server, withToolContext(server), TABLE_TOOLS);
   registerWebsiteSearchTool(tools);
   registerOverviewTool(tools);
   registerExpertInformationTool(tools);

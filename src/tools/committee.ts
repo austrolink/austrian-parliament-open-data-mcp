@@ -8,9 +8,11 @@ import {
   getReportDecisions,
   matchCommittees,
 } from "../domain/committee-page.js";
-import { throwIfCancelled } from "../api/request-context.js";
 import { SESSION_DETAIL_CONCURRENCY } from "../shared/constants.js";
-import { currentLegislativePeriod } from "../domain/sessions.js";
+import {
+  currentLegislativePeriod,
+  legislativePeriodsBetween,
+} from "../domain/sessions.js";
 import { validateDateRange } from "../shared/dates.js";
 import {
   formatDisplayDate,
@@ -18,7 +20,11 @@ import {
   markdownLink,
   markdownTable,
 } from "../shared/markdown.js";
-import { mapWithConcurrency, textResult } from "../shared/values.js";
+import {
+  mapWithConcurrency,
+  optionalPart,
+  textResult,
+} from "../shared/values.js";
 
 function meetingMarkdown(meeting: CommitteeMeeting): string {
   const heading = `#### ${meeting.number === undefined ? "Sitzung" : `${meeting.number}. Sitzung`} am ${formatDisplayDate(meeting.date)}`;
@@ -57,10 +63,11 @@ export function registerCommitteeTool(server: McpServer): void {
     {
       title: "Get a committee and its meetings",
       description:
-        "Get a National Council or Federal Council committee by name or code (for example Budgetausschuss or A-LF): officers, " +
-        "planned meetings, the decisions of recent meetings or of the meeting on a date with the parties in favor and " +
-        "against, press releases (Parlamentskorrespondenz) about the committee, and pending items. Committee meetings are " +
-        "not public; the press releases report what happened. Show displayMarkdown directly in the chat answer.",
+        "Use for a National Council or Federal Council committee by name or code (for example Budgetausschuss " +
+        "or A-LF): officers, planned meetings, the decisions of recent meetings or of the meeting on a date " +
+        "with the parties in favor and against, press releases (Parlamentskorrespondenz) about the committee, " +
+        "and pending items. Committee meetings are not public; the press releases report what happened. Show " +
+        "displayMarkdown in the chat answer.",
       inputSchema: {
         committee: z
           .string()
@@ -88,7 +95,11 @@ export function registerCommitteeTool(server: McpServer): void {
       const today = viennaDate();
       const committees = await getCommittees(
         chamber,
-        legislative_period ?? currentLegislativePeriod(),
+        legislative_period ??
+          (date === undefined
+            ? undefined
+            : legislativePeriodsBetween(date, date)[0]) ??
+          currentLegislativePeriod(),
       );
       const [match, ...others] = matchCommittees(committees, committee);
       if (match === undefined) {
@@ -100,6 +111,7 @@ export function registerCommitteeTool(server: McpServer): void {
         );
       }
       const page = await getCommitteePage(match.path, today);
+      const warnings: string[] = [];
       const knownDates = new Set(
         [
           ...page.pastMeetings.map((meeting) => meeting.date),
@@ -135,10 +147,12 @@ export function registerCommitteeTool(server: McpServer): void {
             page.reports.filter((report) => report.date === meetingDate),
             SESSION_DETAIL_CONCURRENCY,
             (report) =>
-              getReportDecisions(report, meetingDate).catch(() => {
-                throwIfCancelled();
-                return [];
-              }),
+              optionalPart(
+                getReportDecisions(report, meetingDate),
+                [],
+                `Decisions of ${report.record ?? report.title}`,
+                warnings,
+              ),
           );
           return {
             number:
@@ -211,6 +225,7 @@ export function registerCommitteeTool(server: McpServer): void {
           party: item.party,
           url: item.url,
         })),
+        ...(warnings.length === 0 ? {} : { warnings }),
         displayMarkdown: lines.join("\n"),
       });
     },

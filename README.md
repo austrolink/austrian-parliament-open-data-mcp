@@ -22,6 +22,7 @@ votes, legislative processes, people, and other
 - [Example questions](#example-questions)
 - [Tools](#tools)
 - [Prompts and resources](#prompts-and-resources)
+- [Table view (MCP App)](#table-view-mcp-app)
 - [How the searches work](#how-the-searches-work)
 - [Caching and request limits](#caching-and-request-limits)
 - [Data sources, license, and terms of use](#data-sources-license-and-terms-of-use)
@@ -202,12 +203,13 @@ filters to the server. The numeric API identifiers remain internal.
 - `get_parliament_consultation_statements`: List all statements (Stellungnahmen) on a ministerial draft or another
   record with statements. The response gives the counts of public, non-public, and late statements, and a Markdown
   table with number, date, sender, and link in `displayMarkdown`. When statements have online supports, a second table
-  shows the five statements with the most supports.
+  shows the five statements with the most supports. The `sender` and `public_only` filters apply to both tables.
 - `search_parliament_participation`: List citizens' initiatives (Bürgerinitiativen) and petitions with their online
   supports, statements, participations in the last 30 days, sponsor, and treatment status. Or list popular
   initiatives (Volksbegehren) with the valid entries and the turnout. Sort by supports, date, or trend.
 - `search_parliament_open_data`: Search a named Parliament Open Data category. The server maps categories to official
-  API filters internally. Users do not need to find or provide filter IDs.
+  API filters internally. Users do not need to find or provide filter IDs. Record categories, such as government
+  bills, always keep the record type of their catalog page; the result shows the filters that the server sent.
 - `search_parliament_protocols`: Search stenographic protocols of the National Council, the Federal Council, or the
   Federal Assembly (Bundesversammlung) by date range and optional legislative period.
 - `search_parliament_speeches`: Find a person's plenary speeches and other named contributions over a date range of
@@ -221,8 +223,8 @@ filters to the server. The numeric API identifiers remain internal.
   entries, grouped by parliamentary club. The tool reads session detail records only, includes members explicitly
   marked as having no club, reports unclassified entries, and returns the requested number of top speakers for each
   category, including ties at the cutoff. It uses the affiliation recorded for each speech, so changes over time are
-  reflected. With `metric: speaking_time`, the tool ranks by the approximate speaking time from the official video
-  timeline.
+  reflected. Speeches of members of the government count without a club, also for a minister who was a member. With
+  `metric: speaking_time`, the tool ranks by the approximate speaking time from the official video timeline.
 - `search_parliament_person_mentions`: Find a person's surname in plenary speech transcripts from both chambers.
   Results include cited text, the speaker, date, session, agenda item, and transcript or video links. The tool returns
   25 passages by default and gives the total number of matching passages. It also returns possible compound labels for
@@ -319,6 +321,22 @@ chambers.
 When a name matches more than one person, the server asks which person you mean, if the client supports forms (MCP
 elicitation). Otherwise the tool returns the candidates.
 
+## Table view (MCP App)
+
+Sixteen tools return a Markdown table or overview, for example `get_parliament_consultation_statements`,
+`search_parliament_calls_to_order`, and `get_parliament_overview`. When the client supports
+[MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), it shows this Markdown at once in a table view in
+the chat. Visual Studio Code supports MCP Apps (setting `chat.mcp.apps.enabled`), as do Claude and Claude Desktop. The
+view has links, a filter for tables with 8 or more rows, and sorting by a click on a column title. Links open through
+the client.
+
+With the table view, the assistant does not copy the table into its answer. This makes long lists, such as 400
+statements on a draft, appear faster. The assistant receives a copy of the Markdown for its summary. For tables with
+more than 30 rows, the copy has no links, which makes it approximately 40 % smaller. Clients without MCP Apps receive
+the results as before, and the assistant shows the Markdown in its answer.
+
+If your client declares MCP Apps but does not show the view, set `PARLIAMENT_MCP_APP_VIEW=off`.
+
 ## How the searches work
 
 ### Dates and ranges
@@ -391,7 +409,8 @@ contribution. Formal record associations do not prove authorship or speech.
 
 Contribution searches can use `start_time` and `end_time` to narrow results to a time of day. Set
 `search_transcripts` to search the linked transcript passages for the query; this requires a speaker or time range
-and checks at most 400 passages. Set `context_minutes` to include nearby recorded contributions. Procedural
+and checks at most 400 passages. A speech that continues later has several transcript parts, and the search reads each
+part. Set `context_minutes` to include nearby recorded contributions. Procedural
 contributions include the speaker and official video link when the session data provides them.
 
 Transcript search is supplementary: unavailable transcript pages set `transcriptSearchStatus: "partial"` and are
@@ -409,7 +428,7 @@ Committee meetings are not public, so the press releases (Parlamentskorresponden
 a meeting. `get_parliament_committee` reads the committee page: the committee decisions that settled an item, the
 meeting dates, and the reports to the plenary. The committee decision on a report is a step in the record of the
 report, so the tool reads these records for the meetings that it shows. Pending items include motions that the
-committee postponed.
+committee postponed. With a meeting date, the tool uses the committee of the legislative period of that date.
 
 ### History and records
 
@@ -446,26 +465,31 @@ the same record again. For older committees, the hearing protocol is part of the
 `search_parliament_expert_information` reads the list of expert publications (filter list 616) with the server-side
 filters for the type and the date, and the list of legal monitorings (filter list 614). The reports of the Court of
 Audit come from the record list (filter list 101, document type `BRH`); for the returned reports, the tool reads the
-records for the status of the committee treatment. To search the text of these publications, use
-`search_parliament_website` with the category `expert_information`.
+records for the status of the committee treatment. With dates and no legislative period, the tool finds the reports
+of all periods. To search the text of these publications, use `search_parliament_website` with the category
+`expert_information`.
 
 ### Votes and decisions
 
 `search_parliament_votes` reads the decisions (resolutions) in the record of each sitting. They contain the plenary
 decisions of the sitting and the committee decisions on its agenda items, each with the parties in favor and against.
 The tool keeps only the third reading of a law when a second reading has the same result. A decision without votes
-against counts as unanimous. An accepted report that rejects a motion (ablehnender Ausschussbericht) means that the
-motion failed. The party agreement shows, for each pair of parties, the share of decisions in which both voted the same
-way. Postponed motions come from the website search for record pages with the word "vertagt" and from the motion
-list (filter list 101), which gives the proposing party. Roll-call votes come from the protocol passages that mention
-them.
+against counts as unanimous. A unanimous decision without a list of parties counts as a vote in favor for each party.
+The approval of a state treaty (Genehmigung) and a note (Kenntnisnahme) count as accepted, also when the result is
+on the next line of the record. An accepted report that rejects a motion (ablehnender Ausschussbericht) means that
+the motion failed. For a Federal Council sitting, the committee decisions are those of the Federal Council
+committees; the earlier committee stage in the National Council is left out. The party agreement shows, for each pair
+of parties, the share of decisions in which both voted the same way. Postponed motions come from the website search
+for record pages with the word "vertagt" and from the motion list (filter list 101), which gives the proposing party.
+Roll-call votes come from the protocol passages that mention them.
 
 ### Written inquiries
 
 `search_parliament_inquiries` reads the inquiry list of the Parliament (filter list 101) in one request. Each entry
 shows whether the inquiry was answered and by which answer, or until when the answer is due. Ministers must answer
 within two months, so an open inquiry after this date counts as overdue. Urgent inquiries (Dringliche Anfragen) are
-answered orally in the sitting and never count as overdue. The server finds the addressee with the list of all members
+answered orally in the sitting and never count as overdue. The answer rate counts only the inquiries that are due:
+answered inquiries divided by answered and overdue inquiries. The server finds the addressee with the list of all members
 of federal governments since 1918 (filter list 1717) and the date of the inquiry. The addressee filter selects the
 roles that contain the words, for example "Inneres" for the Minister of the Interior. It finds the inquiries to the
 holder of the role on the date of each inquiry, not the other inquiries to the same person. Inquiries of type JPR go to
@@ -475,6 +499,8 @@ the President of the National Council or to a committee chair. The answer days c
 
 `search_parliament_consultations` reads the Parliament's list of ministerial drafts in review (filter list 143). The
 end of the review period is a step in the record of each draft, so the tool reads the records of the matching drafts.
+With dates and no legislative period, the tool reads the periods of the dates and of the 180 days before them, because
+a review period can end in the next legislative period. The overview does the same for its date range.
 `get_parliament_consultation_statements` reads all statements on a record in one request (filter list 142). Each
 public statement has a link; non-public statements have none. Statements with a date after the end of the review
 period count as late. The tool returns the complete list as a Markdown table in `displayMarkdown`, so that the
@@ -485,7 +511,8 @@ assistant can show it directly in the chat.
 The same filter list 143 contains the citizens' initiatives and petitions with their online supports, the number of
 statements, and the participations in the last 30 days ("Trend"). Supports are available from the XXIV legislative
 period. `search_parliament_participation` reads the records of the returned items for the sponsor and the status. If
-a record fails, the item stays in the result without these details, and `failedRecords` gives the number of failures.
+a record or a popular-initiative result fails, the item stays in the result without these details, and `failedReads`
+gives the number of failures. The inquiry search and the committee tool also report failed parts in `warnings`.
 
 Popular initiatives come from the record list (filter list 101). The Parliament data has no field for the number of
 entries. The official text of each popular initiative contains the result of the Federal Electoral Board, so the tool
@@ -533,28 +560,39 @@ title filter, the tool reads at most 100 transcripts and gives the number of tra
 club come from the description of the Parliament; when the description does not name a club, the field is empty.
 
 `get_parliament_term_history` uses the website search. The website search has no sort by date, so the tool halves the
-period from 1918 until the earliest documents are in a period of at most 45 days. The search finds word forms and the
+period from the earliest decade with hits until the earliest documents are in a period of at most 45 days with at
+most 50 hits. The tool then reads all hits of this period. The search finds word forms and the
 text of scanned documents, which can contain recognition errors. An early hit does not prove who first used a term.
 
 ### Transcripts and word counts
 
-Person mention searches look for the member's surname, including compound forms. Treat returned text as evidence to
-assess, not proof that a phrase is a nickname or that a speaker intended it as one. The available committee data does
-not provide reliable individual speech transcripts, so nickname and name-mention searches cover plenary speech
-transcripts only.
+Person mention searches look for the member's surname as written, including compound forms, so "schwarz-blau" does
+not count as a mention of a member named Schwarz. A surname with particles, such as "von Künsberg" or "Van der
+Bellen", keeps the particles. The search leaves out the person's own speeches and the interjections in brackets,
+which are the words of other persons. Treat returned text as evidence to assess, not proof that a phrase is a
+nickname or that a speaker intended it as one. The available committee data does not provide reliable individual
+speech transcripts, so nickname and name-mention searches cover plenary speech transcripts only.
 
-Word counts use case-insensitive whole-word matches in the official HTML transcript passages. For full-protocol
-documents, the server isolates the speech section linked by the transcript reference before it counts words. It does
-not attribute transcript-marked interjections by other members to the main speaker.
+Word counts use case-insensitive whole-word matches in the official HTML transcript passages. Both searches read only
+the words of the speaker: the passage starts after the heading with the role and name and ends before the end time of
+the speech. The words of the presiding officer after the speech, the page headers of full protocols, and the quoted
+words of other persons in the notes in brackets do not count. A note can combine applause and a quote, as in "(Beifall
+bei der FPÖ. – Abg. Wöginger [ÖVP]: …)"; then only the quote is left out. In older full protocols, the link of a
+speech can point to the end of the section before it. Then the server reads the following section, which has the
+speech.
 
 Word counts and person-mention searches first use the website search to find the passages that contain the word or
 the surname. The website search also finds other forms of the word and parts of hyphenated compounds, so it finds a
-superset of the passages with exact matches. The server then reads only these passages and matches the text exactly.
+superset of the passages with exact matches. For a hyphenated word, it searches the longest part. The server then
+reads only these passages and matches the text exactly. This preselection applies to sittings with single-speech
+documents, which the website search indexes reliably. The website search indexes full protocols by page and sometimes
+with another date, so the server reads the full protocol of each such sitting; this is one document for each sitting.
 It reads all passages of the sittings of the last three days, because the search index can lag behind new
 transcripts. If the website search fails, finds more than 3,000 passages, or cannot search the term reliably, the
 server reads every passage in the range. The field `transcriptSelection` shows the method. A comparison with the full
-scan gave identical results for a one-year word count (54 instead of 2,907 requests) and for two person-mention
-searches.
+scan gave identical results for word counts in 2016, 2021, and 2026; for October and November 2026, the preselection
+read 2 instead of 430 passages. If a sitting record or a passage cannot be read, the result has `complete: false` and
+lists the failures, and the counts do not include them.
 
 ### Links and evidence
 
@@ -579,10 +617,12 @@ voice in the recording was synthetic. A missing label does not prove that no AI 
 the government bill; for a committee report, it follows the link to the main record. The National Council decision is
 the vote in third reading. The tool counts the statements on the draft with the statement list.
 
-The Parliament records do not contain the Federal Law Gazette number. For this number, the tool uses the Open
-Government Data interface of the RIS (Rechtsinformationssystem des Bundes). Each gazette entry in the RIS names the
-legislative period, the government bill or motion, and the committee report. After the National Council decision, the
-tool searches the gazettes of the next 240 days and keeps the entry that names the record. With a gazette number, the
+After the publication, the record names the Federal Law Gazette, and the tool reads this entry from the Open
+Government Data interface of the RIS (Rechtsinformationssystem des Bundes). Otherwise, each gazette entry in the RIS
+names the legislative period, the government bill or motion, and the committee report. After the National Council
+decision, the tool searches the gazettes of the next 240 days and keeps the entry that names the record. When the
+National Council approves a state treaty, the tool follows it to the gazette too. When a motion fails because the
+National Council accepted a report that rejects it, the tool does not search for a gazette. With a gazette number, the
 tool reads the entry and then the record that it names. The RIS has the authentic gazette from 2004. Some gazettes
 have no parliamentary record, for example a decision of the Constitutional Court. Budget laws have no Federal Council
 decision.
@@ -612,6 +652,10 @@ stays below the limit:
 - Transcript link checks use the cache. A transcript document that the server read recently counts as reachable.
 - A client-side rate limit allows a burst of 100 filter-list and record requests and then 14 of these requests per
   second. Transcript documents and link checks are not part of this limit.
+- When a request fails for a temporary reason, the server sends it again up to two times, after approximately 0.5 and
+  1.5 seconds. Temporary reasons are a lost connection and HTTP 408, 429, 500, 502, 503, and 504. When the website
+  asks for a wait with `Retry-After`, the server waits up to 10 seconds. Other errors, timeouts, and cancelled tool
+  calls stop the request at once.
 - Each request identifies the server with the user agent `austrian-parliament-open-data-mcp/<version>` and the project URL.
 
 The cache lifetime depends on the date of the data:
@@ -644,6 +688,7 @@ change the behavior:
 | `PARLIAMENT_MCP_DISK_CACHE`          | `off` disables the disk cache. The memory cache stays.                                             |
 | `PARLIAMENT_MCP_CACHE_MAX_MB`        | Sets the size limit of the disk cache. The default is 512 MB.                                      |
 | `PARLIAMENT_MCP_REQUESTS_PER_SECOND` | Sets the client-side rate for filter-list and record requests. The default is 14. `0` disables it. |
+| `PARLIAMENT_MCP_APP_VIEW`            | `off` disables the table view (MCP App). Results then always contain the Markdown for the answer.  |
 
 Long searches send MCP progress notifications when the client supplies a progress token. If the client cancels a tool
 call, the server stops its open requests. Tool responses use compact JSON to keep them small.
@@ -694,6 +739,7 @@ the general terms of use of the Parliament website. The license of this project 
 npm ci              # install dependencies and build
 npm run dev         # run the server from the TypeScript sources
 npm run check       # lint, Markdown lint, format check, type check, and tests
+npm run test:live   # check the live interfaces of the Parliament website and the RIS
 npm run build       # compile to dist/
 npm run format      # format all files
 ```
@@ -704,17 +750,22 @@ The code has this structure:
 | ------------------- | ------------------------------------------------------------------------- |
 | `src/api/`          | HTTP access, cache, rate limit, and request context                       |
 | `src/domain/`       | Parsing and search logic for sessions, speeches, transcripts, and records |
-| `src/presentation/` | Markdown tables that the assistant shows in the chat                      |
+| `src/presentation/` | Markdown tables and the table view (MCP App) for the chat                 |
 | `src/shared/`       | Constants, date handling, link checks, and general helpers                |
 | `src/tools/`        | One file for each MCP tool, and `index.ts` to register all tools          |
 | `tests/`            | Unit tests and tool tests with a mocked Parliament API                    |
+| `tests/live/`       | Live checks with real requests to the Parliament website and the RIS      |
 
-The tests do not send requests to the Parliament website. Use
-[Conventional Commits](https://www.conventionalcommits.org/) for commit messages.
+The tests in `tests/` do not send requests to the Parliament website. The live checks in `tests/live/` send
+approximately 50 requests and use historical data that does not change. They show when the website changes an
+interface that the server reads. The workflow `.github/workflows/live-check.yml` runs them every Monday and on demand,
+but not for pull requests. GitHub disables scheduled workflows in a public repository after 60 days without activity.
+Use [Conventional Commits](https://www.conventionalcommits.org/) for commit messages.
 
 ## Security
 
-To report a vulnerability, read [SECURITY.md](SECURITY.md).
+The server reads only from `https://www.parlament.gv.at` and the RIS interface `https://data.bka.gv.at`. It follows a
+redirect only to these hosts. To report a vulnerability, read [SECURITY.md](SECURITY.md).
 
 ## License
 

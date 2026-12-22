@@ -10,8 +10,8 @@ export function registerPeopleTool(server: McpServer): void {
     {
       title: "Search parliamentary people",
       description:
-        "Search names and functions in the Parliament's people directory. " +
-        "Results include a detail-page path for get_parliament_record.",
+        "Use to find a name or function in the Parliament's people directory. Results include a detail-page " +
+        "path for get_parliament_record. For a person's profile, use get_parliament_person_profile.",
       inputSchema: {
         query: z.string().min(2).max(100).describe("Name or function."),
         max_results: z.number().int().min(1).max(50).default(20),

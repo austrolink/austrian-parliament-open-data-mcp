@@ -1,7 +1,10 @@
 const DEFAULT_REQUESTS_PER_SECOND = 14;
 export const DEFAULT_BURST = 100;
 
-function sleep(milliseconds: number, signal?: AbortSignal): Promise<void> {
+export function sleep(
+  milliseconds: number,
+  signal?: AbortSignal,
+): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
       reject(signal.reason as Error);
