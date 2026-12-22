@@ -2631,6 +2631,49 @@ test("term history narrows the period to the earliest documents", async () => {
   );
 });
 
+test("term history finds the earliest document among more than one page of hits", async () => {
+  const documents = Array.from({ length: 60 }, (_, index) => ({
+    datetime: new Date(
+      Date.UTC(2001, 3, 1 + Math.floor(index / 2), 10),
+    ).toISOString(),
+    title: `Anfrage ${index + 1}`,
+    link: `/gegenstand/XXI/J/${index + 1}`,
+  }));
+  await withApi(
+    [
+      (request) => {
+        if (request.url.pathname !== "/Filter/api/filterform/vts/data") {
+          return undefined;
+        }
+        const body = request.body as unknown as { date_range?: string[] };
+        const [start = "", end = "9999"] = body.date_range ?? [];
+        const matching = documents
+          .filter(
+            (document) =>
+              document.datetime >= start && document.datetime <= end,
+          )
+          .sort((left, right) => right.datetime.localeCompare(left.datetime));
+        const pageSize = Number(request.url.searchParams.get("pagesize"));
+        return json({
+          count: matching.length,
+          rows: matching.slice(0, pageSize).map((document) => ({
+            ...document,
+            category: ["Verhandlungsgegenstände"],
+          })),
+        });
+      },
+    ],
+    async (client) => {
+      const result = await callTool(client, "get_parliament_term_history", {
+        term: "Remigration",
+      });
+      assert.equal(result.total, 60);
+      const earliest = result.earliest as Array<Record<string, unknown>>;
+      assert.equal(earliest[0]?.date, "2001-04-01");
+    },
+  );
+});
+
 test("investigative committee search keeps quote hits of the committee's protocols", async () => {
   await withApi(
     [

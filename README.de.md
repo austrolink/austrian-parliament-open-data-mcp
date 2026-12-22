@@ -599,7 +599,8 @@ beantragender Klub stammen aus der Beschreibung des Parlaments. Nennt die Beschr
 Feld leer.
 
 `get_parliament_term_history` verwendet die Website-Suche. Sie kann nicht nach Datum sortieren. Daher halbiert das
-Werkzeug den Zeitraum ab 1918, bis die frühesten Dokumente in einem Zeitraum von höchstens 45 Tagen liegen. Die
+Werkzeug den Zeitraum ab dem frühesten Jahrzehnt mit Treffern, bis die frühesten Dokumente in einem Zeitraum von
+höchstens 45 Tagen mit höchstens 50 Treffern liegen. Dann liest das Werkzeug alle Treffer dieses Zeitraums. Die
 Suche findet Wortformen und den Text gescannter Dokumente, der Erkennungsfehler enthalten kann. Ein früher Treffer
 belegt nicht, wer einen Begriff zuerst verwendet hat.
 

@@ -44,6 +44,8 @@ All notable changes to this project are documented in this file. The format foll
   instead of `failedRecords`.
 - The Open Data record datasets, such as `government_bills` or `petitions`, send the record type of their catalog
   page. Before, they returned the records of all types.
+- The term history finds the earliest document also when its period has more than 50 hits. It starts the search in
+  the earliest decade with hits, which saves requests.
 
 ## [1.0.0] - 2026-11-04
 

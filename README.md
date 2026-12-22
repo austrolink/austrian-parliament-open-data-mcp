@@ -560,7 +560,8 @@ title filter, the tool reads at most 100 transcripts and gives the number of tra
 club come from the description of the Parliament; when the description does not name a club, the field is empty.
 
 `get_parliament_term_history` uses the website search. The website search has no sort by date, so the tool halves the
-period from 1918 until the earliest documents are in a period of at most 45 days. The search finds word forms and the
+period from the earliest decade with hits until the earliest documents are in a period of at most 45 days with at
+most 50 hits. The tool then reads all hits of this period. The search finds word forms and the
 text of scanned documents, which can contain recognition errors. An early hit does not prove who first used a term.
 
 ### Transcripts and word counts
